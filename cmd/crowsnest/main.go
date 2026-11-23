@@ -342,6 +342,8 @@ func serve() error {
 		return fmt.Errorf("google sign-in settings: %w", err)
 	}
 	googleConf.Apply(google)
+	google.EdgeAudience = strings.TrimSpace(os.Getenv("CROWSNEST_EDGE_AUDIENCE")) // Edge SSO: oauth2-proxy's Google client id
+	google.AutoEdge = os.Getenv("CROWSNEST_AUTO_EDGE") == "true"                  // /login passes a signed-in browser straight through
 	authPrefs, err := auth.NewPrefsStore(filepath.Join(filepath.Dir(cfg.Server.SettingsFile), "auth-prefs.json"))
 	if err != nil {
 		return err

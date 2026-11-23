@@ -230,6 +230,8 @@ func (a *App) Routes(mux *http.ServeMux) {
 		}
 		mux.HandleFunc("GET "+auth.GoogleStartPath, google((*auth.OIDCLogin).ServeStart))
 		mux.HandleFunc("GET "+auth.GoogleCallbackPath, getOnly(google((*auth.OIDCLogin).ServeCallback)))
+		// Edge SSO: Caddy sends this path through oauth2-proxy, which adds the Google ID token. 404 unless an audience is set.
+		mux.HandleFunc("GET "+auth.EdgePath, getOnly(a.OIDC.ServeEdge))
 	}
 
 	mux.Handle("GET /{$}", a.requireSessionHTML(http.HandlerFunc(a.handleDashboard)))

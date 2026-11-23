@@ -11,6 +11,7 @@ import (
 	"github.com/macleodtech/crowsnest/internal/audit"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -350,10 +351,101 @@ func (o *OIDCLogin) exchange(ctx context.Context, p OIDCProvider, code string, s
 	return o.validate(p, tr.IDToken, st.Nonce)
 }
 
+// EdgePath is the Edge SSO route.
+const EdgePath = "/auth/edge"
+
+// EdgeActive reports whether Edge SSO is on: Google sign-in is active and an audience is set.
+func (o *OIDCLogin) EdgeActive() bool {
+	return o != nil && o.Google != nil && o.Google.EdgeAudience != "" && o.Google.Active()
+}
+
+// AutoEdgeFor reports whether /login should pass this request straight to the Edge SSO route.
+func (o *OIDCLogin) AutoEdgeFor(r *http.Request) bool {
+	if !o.EdgeActive() || !o.Google.AutoEdge || r.URL.Query().Get("manual") != "" || r.URL.Query().Get("error") != "" {
+		return false
+	}
+	return fromTrustedPeer(r, o.Service.TrustedProxies)
+}
+
+// ServeEdge signs in with the Google ID token a trusted front door forwards after its own sign-in. Unlike the
+// callback the token did not come from the token endpoint, so its signature is always verified against Google's
+// keys. Only a peer in trusted_proxies may present one. Who may sign in is the same allowlist and subject linking
+// as the Google button: the front door never decides that.
+func (o *OIDCLogin) ServeEdge(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !o.EdgeActive() {
+		http.NotFound(w, r)
+		return
+	}
+	if o.Service.LoginLimiter != nil && !o.Service.LoginLimiter.Allow(ClientIP(r, o.Service.TrustedProxies)) {
+		o.fail(w, r, LoginErrorRateLimit)
+		return
+	}
+	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || raw == "" || len(raw) > 8192 || !fromTrustedPeer(r, o.Service.TrustedProxies) {
+		audit.Printf("Edge SSO refused: no token, or not from a trusted proxy (%s)", ClientIP(r, o.Service.TrustedProxies))
+		o.fail(w, r, LoginErrorFailed)
+		return
+	}
+	p, _ := o.provider(GoogleProviderID)
+	if p.JWKSURL == "" {
+		audit.Printf("Edge SSO refused: the provider publishes no signing keys to check the token against")
+		o.fail(w, r, LoginErrorFailed)
+		return
+	}
+	if err := o.keys.verifyJWT(r.Context(), o.client(), p.JWKSURL, raw, o.now()); err != nil {
+		audit.Printf("Edge SSO refused: %v", err)
+		o.fail(w, r, LoginErrorFailed)
+		return
+	}
+	p.ClientID = o.Google.EdgeAudience // the token was minted for the front door's client, not ours
+	claims, err := o.validateToken(p, raw, "", false)
+	if err != nil {
+		audit.Printf("Edge SSO refused: %v", err)
+		o.fail(w, r, LoginErrorFailed)
+		return
+	}
+	username, err := o.resolve(p, claims)
+	if err != nil {
+		audit.Printf("Edge SSO refused: %v", err)
+		o.fail(w, r, LoginErrorNotAllowed)
+		return
+	}
+	if err := o.Service.startSession(w, r, username); err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	audit.Printf("%s signed in with Edge SSO", username)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// fromTrustedPeer reports whether the TCP peer itself (not a forwarded header) is one of the trusted proxies.
+func fromTrustedPeer(r *http.Request, trusted []*net.IPNet) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	for _, n := range trusted {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
 // validate checks an ID token received straight from the token endpoint over
 // TLS, which OpenID Connect Core §3.1.3.7 accepts in place of checking its
 // signature: issuer, audience, expiry, issue time and nonce.
 func (o *OIDCLogin) validate(p OIDCProvider, token, wantNonce string) (oidcClaims, error) {
+	return o.validateToken(p, token, wantNonce, true)
+}
+
+// validateToken is validate; needNonce is false only for Edge SSO, where the front door ran the browser flow.
+func (o *OIDCLogin) validateToken(p OIDCProvider, token, wantNonce string, needNonce bool) (oidcClaims, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
 		return oidcClaims{}, errors.New("id_token is not a JWT")
@@ -390,7 +482,7 @@ func (o *OIDCLogin) validate(p OIDCProvider, token, wantNonce string) (oidcClaim
 	if time.Unix(iat, 0).After(now.Add(clockSkew)) {
 		return oidcClaims{}, errors.New("id_token issued in the future")
 	}
-	if wantNonce == "" || subtle.ConstantTimeCompare([]byte(c.Nonce), []byte(wantNonce)) != 1 {
+	if needNonce && (wantNonce == "" || subtle.ConstantTimeCompare([]byte(c.Nonce), []byte(wantNonce)) != 1) {
 		return oidcClaims{}, errors.New("id_token nonce does not match")
 	}
 	if c.Sub == "" || len(c.Sub) > 255 {

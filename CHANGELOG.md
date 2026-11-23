@@ -4,6 +4,12 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
+## Edge SSO (2026-11-23)
+
+- **`GET /auth/edge`** signs in with the Google ID token a trusted front door (Caddy + oauth2-proxy) forwards
+  (`CROWSNEST_EDGE_AUDIENCE`, peer in `server.trusted_proxies`), on the same allow-list as the Google button.
+  `CROWSNEST_AUTO_EDGE=true` sends `/login` straight there; sign-out lands on `/login?manual=1`. See `docs/login-flows.md`.
+
 ## The binary knows its version (2026-11-19)
 
 - **`crowsnest version`** prints the release number, and the startup log line shows it. The release workflow passes the
