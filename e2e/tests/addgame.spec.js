@@ -37,3 +37,20 @@ test("a game that needs a policy exception asks for consent, then shows the host
   await page.click("#exception-cancel");
   await expect(dlg).toBeHidden();
 });
+
+test("a game whose container was deleted offers to download and recreate it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/games");
+  await page.click("#module-demo");
+  await page.fill('input[name="display_name"]', "Lost Demo");
+  await page.fill('input[name="id"]', "lost-demo");
+  await expect(page.locator("#enable")).toBeEnabled();
+  await page.click("#enable");
+  await expect(page.locator("#progress-title")).toContainText("is ready", { timeout: 20_000 });
+  await page.goto("/games");
+  const fix = page.getByRole("button", { name: "Download and recreate" });
+  await expect(fix).toBeVisible();
+  await expect(page.getByText("container is missing from the host")).toBeVisible();
+  await fix.click();
+  await expect(fix).toBeHidden({ timeout: 10_000 });
+});

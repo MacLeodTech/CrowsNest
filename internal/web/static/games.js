@@ -67,6 +67,7 @@ function reportImage(g) {
   const name = g.display_name || g.id;
   if (g.state === "failed") { toast(`${name}: ${g.error || "the image change failed"}`, "error"); return; }
   if (kind === "retry") toast(`${name} installed.`, "ok");
+  else if (kind === "repair") toast(`${name} is back: start it when you are ready.`, "ok");
   else if (kind === "rollback") toast(`${name} rolled back to ${shortDigest(g.digest)}.`, "ok");
   else if (g.refresh === "up_to_date") toast(`${name} is already up to date.`, "info");
   else toast(`${name} updated${g.digest ? " to " + shortDigest(g.digest) : ""}.`, "ok");
@@ -100,6 +101,7 @@ function renderFleet(configured) {
     const gl = generatedLine(g);
     if (gl) c.append(gl);
     if (g.state === "failed" && g.error) c.append(el("p", "settings-error", g.error.slice(-300)));
+    if (g.container_missing) c.append(el("p", "settings-error", "This game's container is missing from the host (deleted?). Its settings and data are intact: press Download and recreate to pull the image again and bring it back, then start it as usual."));
     const row = el("div", "fleet-actions");
     const busy = g.state === "installing";
     const dup = el("button", "btn btn-ghost", "Make a copy");
@@ -127,6 +129,18 @@ function renderFleet(configured) {
       const res = await callAPI(`/api/managed/games/${encodeURIComponent(g.id)}/refresh`, { method: "POST" });
       if (!res.ok) toast(await errorText(res, "Update"), "error");
       else { pendingImage[g.id] = failed ? "retry" : "refresh"; toast(`${name}: checking for a new image…`, "info"); }
+      await loadGames();
+    });
+    const fix = el("button", "btn btn-primary", "Download and recreate");
+    fix.type = "button"; fix.hidden = !g.container_missing; fix.disabled = busy;
+    fix.title = "The container was deleted from the host. This pulls the image again if needed and recreates it from the saved settings.";
+    fix.addEventListener("click", async () => {
+      const name = g.display_name || g.id;
+      fix.disabled = true;
+      const res = await callAPI(`/api/managed/games/${encodeURIComponent(g.id)}/repair`, { method: "POST" });
+      if (!res.ok) { toast(await errorText(res, "Recreate"), "error"); fix.disabled = false; return; }
+      pendingImage[g.id] = "repair";
+      toast(`${name}: downloading the image and recreating the container…`, "info");
       await loadGames();
     });
     const back = el("button", "btn btn-ghost", "Roll back");
@@ -172,7 +186,7 @@ function renderFleet(configured) {
     form.hidden = true;
     wipe.addEventListener("click", () => { form.hidden = !form.hidden; });
     buildWipeForm(form, g, wipe);
-    row.append(edit, dup, upd, back, del, wipe);
+    row.append(fix, edit, dup, upd, back, del, wipe);
     c.append(row, form);
     root.append(c);
   });

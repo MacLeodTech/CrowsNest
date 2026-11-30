@@ -41,6 +41,9 @@ type Docker interface {
 
 // Manager owns the dashboard-enabled games.
 type Manager struct {
+	goneMu sync.Mutex
+	gone   map[string]goneAt // id -> the last answer to "is its container there?"
+
 	Dir string // state directory
 	// Vault encrypts secrets.json; nil leaves values as they are (tests).
 	Vault      *vault.Vault
@@ -151,6 +154,9 @@ type Info struct {
 	PreviousDigest string `json:"previous_digest,omitempty"`
 	// Refresh is how the last Update image ended: "updated" or "up_to_date".
 	Refresh string `json:"refresh,omitempty"`
+	// ContainerMissing: the game is set up and ready but its container is gone (deleted from the host). Repair
+	// pulls the image again if needed and recreates the container from the saved settings.
+	ContainerMissing bool `json:"container_missing,omitempty"`
 }
 
 // Plan is the dry-run of a Request.

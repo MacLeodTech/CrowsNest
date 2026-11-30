@@ -110,15 +110,25 @@ func (f *e2eManaged) Preview(r managed.Request) (*managed.Plan, error) {
 func (f *e2eManaged) EnableGenerated(r managed.Request) (map[string]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.list = append(f.list, managed.Info{ID: r.ID, Module: r.Module, State: "ready", DisplayName: r.DisplayName})
+	f.list = append(f.list, managed.Info{ID: r.ID, Module: r.Module, State: "ready", DisplayName: r.DisplayName, ContainerMissing: r.ID == "lost-demo"})
 	if len(r.Options) == 0 && len(r.Secrets) == 0 { // "Add with defaults": the panel makes the passwords up
 		return map[string]string{"join_password": "made-up-pw"}, nil
 	}
 	return nil, nil
 }
-func (f *e2eManaged) Update(managed.Request) error                 { return nil }
-func (f *e2eManaged) Refresh(string) error                         { return nil }
-func (f *e2eManaged) Rollback(string) error                        { return nil }
+func (f *e2eManaged) Update(managed.Request) error { return nil }
+func (f *e2eManaged) Refresh(string) error         { return nil }
+func (f *e2eManaged) Rollback(string) error        { return nil }
+func (f *e2eManaged) Repair(id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.list {
+		if f.list[i].ID == id {
+			f.list[i].ContainerMissing = false
+		}
+	}
+	return nil
+}
 func (f *e2eManaged) Disable(string, managed.DisableOptions) error { return nil }
 func (f *e2eManaged) Policy() (managed.PolicyState, error)         { return managed.PolicyState{}, nil }
 func (f *e2eManaged) SetPolicy(managed.PolicyDoc) error            { return nil }

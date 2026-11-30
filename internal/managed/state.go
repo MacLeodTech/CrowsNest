@@ -1,6 +1,7 @@
 package managed
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/macleodtech/crowsnest/internal/config"
 	"github.com/macleodtech/crowsnest/internal/modules"
@@ -18,10 +20,75 @@ import (
 
 // List reports every managed game.
 func (m *Manager) List() []Info {
+	out, names := m.list()
+	if len(names) == 0 || m.Docker == nil {
+		return out
+	}
+	gone := m.containersGone(names)
+	for i := range out {
+		out[i].ContainerMissing = gone[out[i].ID]
+	}
+	return out
+}
+
+// containersGone says which of the games (id -> container name) have no container on the host. Docker is asked at
+// most every few seconds per game, because the dashboard polls the list; a question that fails counts as "there".
+func (m *Manager) containersGone(names map[string]string) map[string]bool {
+	const ttl = 5 * time.Second
+	now := time.Now()
+	m.goneMu.Lock()
+	if m.gone == nil {
+		m.gone = map[string]goneAt{}
+	}
+	var ask []string
+	for id := range names {
+		if g, ok := m.gone[id]; !ok || now.Sub(g.at) > ttl || g.name != names[id] {
+			ask = append(ask, id)
+		}
+	}
+	m.goneMu.Unlock()
+	if len(ask) > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		for _, id := range ask {
+			ok, err := m.Docker.Exists(ctx, names[id])
+			m.goneMu.Lock()
+			m.gone[id] = goneAt{at: now, name: names[id], missing: err == nil && !ok}
+			m.goneMu.Unlock()
+		}
+	}
+	out := map[string]bool{}
+	m.goneMu.Lock()
+	defer m.goneMu.Unlock()
+	for id := range names {
+		out[id] = m.gone[id].missing
+	}
+	return out
+}
+
+type goneAt struct {
+	at      time.Time
+	name    string
+	missing bool
+}
+
+// forgetGone drops the cached answer for a game, so the next list asks Docker again.
+func (m *Manager) forgetGone(id string) {
+	m.goneMu.Lock()
+	delete(m.gone, id)
+	m.goneMu.Unlock()
+}
+
+// list is the saved games, and the container name of each that should have one.
+func (m *Manager) list() ([]Info, map[string]string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	names := map[string]string{}
 	out := make([]Info, 0, len(m.entries))
 	for _, e := range m.entries {
+		if e.State == StateReady && e.rendered != nil {
+			names[e.ID] = cmp.Or(e.rendered.Service.ContainerName, e.rendered.ID)
+		}
 		opts := make(map[string]string, len(e.Options))
 		for k, v := range e.Options {
 			opts[k] = v
@@ -47,7 +114,7 @@ func (m *Manager) List() []Info {
 		out = append(out, in)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	return out, names
 }
 
 type stateFile struct {

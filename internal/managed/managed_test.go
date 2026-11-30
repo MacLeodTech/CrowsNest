@@ -1596,3 +1596,60 @@ func TestPolicyNamesMayNarrowToASubPattern(t *testing.T) {
 		t.Error("widening gs-a* back to gs-* was saved")
 	}
 }
+
+// A game whose container was deleted from the host shows as missing, and Repair brings it back from the saved
+// settings (and refuses while the container is there).
+func TestRepairRecreatesADeletedContainer(t *testing.T) {
+	m, fd := newManager(t)
+	req := Request{ID: "minecraft", Module: "minecraft",
+		Options: map[string]string{"eula": "TRUE", "motd": "kept"}, Secrets: map[string]string{"rcon_password": "hunter2"}}
+	if err := m.Enable(req); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, m, "minecraft", StateReady)
+	info := func() Info {
+		m.forgetGone("minecraft") // the list asks Docker at most every few seconds
+		for _, in := range m.List() {
+			if in.ID == "minecraft" {
+				return in
+			}
+		}
+		t.Fatal("game not listed")
+		return Info{}
+	}
+	if info().ContainerMissing {
+		t.Fatal("a game with its container must not be reported missing")
+	}
+	if err := m.Repair("minecraft"); err == nil {
+		t.Error("repair must refuse while the container is there")
+	}
+	fd.mu.Lock()
+	fd.have["minecraft"] = false // the operator deleted it
+	creates := len(fd.created)
+	fd.mu.Unlock()
+	if !info().ContainerMissing {
+		t.Fatal("a deleted container was not reported")
+	}
+	if err := m.Repair("nope"); err == nil {
+		t.Error("repair of an unknown game must fail")
+	}
+	if err := m.Repair("minecraft"); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, m, "minecraft", StateReady)
+	fd.mu.Lock()
+	n, last := len(fd.created), fd.created[len(fd.created)-1]
+	fd.mu.Unlock()
+	if n != creates+1 || !strings.Contains(strings.Join(last.Env, "|"), "MOTD=kept") || !strings.Contains(strings.Join(last.Env, "|"), "RCON_PASSWORD=hunter2") {
+		t.Errorf("repair: %d creates (was %d), env %v", n, creates, last.Env)
+	}
+	fd.mu.Lock()
+	fd.have["minecraft"] = true // what the real engine would now say
+	fd.mu.Unlock()
+	if info().ContainerMissing {
+		t.Error("still reported missing after the repair")
+	}
+	if _, ok := m.Registry.Get("minecraft"); !ok {
+		t.Error("game missing from the dashboard after a repair")
+	}
+}

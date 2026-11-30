@@ -1,6 +1,7 @@
 package managed
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -331,6 +332,11 @@ func (m *Manager) Refresh(id string) error { return m.reinstall(Request{ID: id},
 // ErrNoPrevious when there is none.
 func (m *Manager) Rollback(id string) error { return m.reinstall(Request{ID: id}, opRollback) }
 
+// Repair brings back a game whose container was deleted from the host: it recreates the container from the saved
+// settings, on the image it was pinned to, pulling that image again if it is gone too. The data folder is the
+// host's and was never touched. It refuses when the container is there (use Update image to change it).
+func (m *Manager) Repair(id string) error { return m.reinstall(Request{ID: id}, opRepair) }
+
 var errBusy = errors.New("the game is starting or stopping; wait for it to finish")
 
 type reinstallOp int
@@ -339,6 +345,7 @@ const (
 	opEdit reinstallOp = iota
 	opRefresh
 	opRollback
+	opRepair
 )
 
 func (m *Manager) reinstall(r Request, op reinstallOp) error {
@@ -350,7 +357,26 @@ func (m *Manager) reinstall(r Request, op reinstallOp) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if running, err := m.Docker.Running(ctx, r.ID); err != nil {
+	if op == opRepair {
+		defer m.forgetGone(r.ID)
+		m.mu.Lock()
+		e := m.find(r.ID)
+		var name string
+		if e != nil && e.rendered != nil {
+			name = cmp.Or(e.rendered.Service.ContainerName, e.rendered.ID)
+		}
+		m.mu.Unlock()
+		if e == nil {
+			return fmt.Errorf("game %q is not a dashboard-enabled game", r.ID)
+		}
+		if name != "" {
+			if exists, err := m.Docker.Exists(ctx, name); err != nil {
+				return err
+			} else if exists {
+				return errors.New("its container is there: use Update image to change it")
+			}
+		}
+	} else if running, err := m.Docker.Running(ctx, r.ID); err != nil {
 		return err
 	} else if running {
 		return errors.New("stop the game before changing it")
