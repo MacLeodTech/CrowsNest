@@ -230,6 +230,8 @@ func (a *App) Routes(mux *http.ServeMux) {
 		}
 		mux.HandleFunc("GET "+auth.GoogleStartPath, google((*auth.OIDCLogin).ServeStart))
 		mux.HandleFunc("GET "+auth.GoogleCallbackPath, getOnly(google((*auth.OIDCLogin).ServeCallback)))
+		// Edge SSO: Caddy sends this path through oauth2-proxy, which adds the Google ID token. 404 unless an audience is set.
+		mux.HandleFunc("GET "+auth.EdgePath, getOnly(a.OIDC.ServeEdge))
 	}
 
 	mux.Handle("GET /{$}", a.requireSessionHTML(http.HandlerFunc(a.handleDashboard)))
@@ -284,6 +286,7 @@ func (a *App) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/managed/games", a.requireAdmin(http.HandlerFunc(a.handleManagedEnable)))
 	mux.Handle("PUT /api/managed/games/{id}", a.requireAdmin(http.HandlerFunc(a.handleManagedUpdate)))
 	mux.Handle("POST /api/managed/games/{id}/refresh", a.requireAdmin(http.HandlerFunc(a.handleManagedRefresh)))
+	mux.Handle("POST /api/managed/games/{id}/repair", a.requireAdmin(http.HandlerFunc(a.handleManagedRepair)))
 	mux.Handle("POST /api/managed/games/{id}/rollback", a.requireAdmin(http.HandlerFunc(a.handleManagedRollback)))
 	mux.Handle("DELETE /api/managed/games/{id}", a.requireAdmin(http.HandlerFunc(a.handleManagedDisable)))
 	mux.Handle("GET /account", a.requireSessionHTML(http.HandlerFunc(a.handleAccountPage)))

@@ -152,7 +152,7 @@ function confirmAction({ title, message = "", confirmLabel = "Confirm", danger =
   logout.addEventListener("click", async () => {
     logout.disabled = true;
     try { await callAPI("/logout", { method: "POST" }); } catch (err) { /* leave anyway */ }
-    window.location.href = "/login";
+    window.location.href = "/login?manual=1"; // manual: with auto Edge SSO a plain /login would sign straight back in
   });
 })();
 

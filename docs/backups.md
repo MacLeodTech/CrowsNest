@@ -12,7 +12,7 @@ whatever the image provides (the Palworld example in `config.yaml.example` shows
 
 `exec` needs the Docker proxy to allow it, and a generic proxy can't limit which commands run. That's what the
 bundled exec guard is for. It runs inside the guard container with `crowsnest guard --exec` (the quickstart does
-this), or on its own as `crowsnest execguard` (the `execguard` service in `compose.yaml.example`). It allows
+this), or on its own as `crowsnest execguard` (the `execguard` service in `docs/examples/compose.yaml.example`). It allows
 exactly the commands your config implies (each `backup.exec`, the `list_dir` listing, Windrose's readiness check),
 refuses exec options such as `Privileged`, `User` and `Env`, and only lets `exec/<id>/start` through for ids it
 approved itself. Restart it after changing `backup:` settings.

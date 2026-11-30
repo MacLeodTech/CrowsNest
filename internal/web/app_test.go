@@ -1266,6 +1266,7 @@ func (f *fakeManaged) Disable(id string, o managed.DisableOptions) error {
 }
 func (f *fakeManaged) Update(managed.Request) error { return nil }
 func (f *fakeManaged) Refresh(string) error         { return nil }
+func (f *fakeManaged) Repair(string) error          { return nil }
 func (f *fakeManaged) Policy() (managed.PolicyState, error) {
 	return managed.PolicyState{Policy: managed.PolicyDoc{Names: []string{"x"}}}, nil
 }

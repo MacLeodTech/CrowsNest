@@ -123,6 +123,13 @@ type GoogleLogin struct {
 	// https://crowsnest.example.com/auth/google/callback.
 	RedirectURL string
 	Users       GoogleUsers
+	// EdgeAudience, when set, turns on Edge SSO: GET /auth/edge accepts the Google ID token that a trusted
+	// front door (Caddy + oauth2-proxy) forwards as "Authorization: Bearer". It is oauth2-proxy's Google client
+	// id (the token's audience), not this app's. See docs/authentication.md.
+	EdgeAudience string
+	// AutoEdge sends a browser that reaches /login through a trusted proxy straight to /auth/edge, so someone already signed in
+	// at the front door never sees the page. /login?manual=1 (where sign-out lands) and a refusal (?error=) still show it.
+	AutoEdge bool
 	// Store, when set, adds the Google emails recorded in the users file
 	// (managed from the dashboard) to the Users allowlist.
 	Store *UserStore

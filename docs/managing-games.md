@@ -15,7 +15,16 @@ Games still start one at a time unless you raised "Servers allowed at once" and 
 
 ## Enable with the defaults
 
-Every setting has a default, so choosing a game and pressing **Enable** gives a working server. The form shows
+**Add with defaults** is the quickest way: under each game the policy already admits there is a button that sets the
+game up with nothing typed. It uses the game's standard ports, gives it its own folder named after the game, and
+makes up every password and code it needs (shown once on the progress panel, and listed on the game's card for
+admins). Change anything afterwards from the card's edit form. The button is not shown for a game the policy does not
+admit (Windrose, until its exception is accepted: **Review what this allows…** in the form shows what it grants and
+the one host command that writes it), or for a second server of the same game: pick the game and fill in
+the form for those, so you can give the second one its own name and port. Every bundled game that needs no exception
+is tested to come up from this button alone.
+
+Every setting has a default, so choosing a game and pressing **Enable** gives a working server too. The form shows
 passwords and codes first (for Windrose the invite code and server password, for Valheim the join password), then
 anything else the game must be told; everything else is under **More settings**. A password or code left empty is
 made up at random (16 letters and digits), and the game's card on the Games page lists it (admins only), so you can

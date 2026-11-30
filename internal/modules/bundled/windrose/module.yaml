@@ -62,7 +62,7 @@ host_setup:
     detail: >-
       Windrose joins your LAN through a macvlan network, so players' invite-code relay sees a real LAN address.
       Check it exists. If it does not, create it on the NIC that faces your LAN, with your LAN's subnet and
-      gateway, and an ip-range that does not overlap your router's DHCP pool. (compose.yaml.example declares the
+      gateway, and an ip-range that does not overlap your router's DHCP pool. (docs/examples/compose.yaml.example declares the
       same network as `lan`, driven by the LAN_* values in .env: fill them in and run
       docker compose --profile windrose up --no-start instead.)
     command: >-
@@ -71,13 +71,11 @@ host_setup:
   - title: "Keep {lan_ipv4} away from this host"
     detail: >-
       A macvlan container is a peer on your LAN and can reach this host's own services through the host's
-      addresses. Run these once as root, then make them survive a reboot (a oneshot systemd unit that re-applies
-      them after Docker starts, as the windrose-firewall.sh pattern does). Also filter {lan_ipv4} on your
-      router if it lets you.
+      addresses. lan-firewall.sh (written next to config.yaml by `crowsnest init`, or quickstart/lan-firewall.sh
+      in the repository) adds the rules that stop that, keeps them across reboots, and takes them away again
+      with --remove. Run it as root on the host. Also filter {lan_ipv4} on your router if it lets you.
     command: |-
-      sudo iptables -I INPUT -s {lan_ipv4} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-      sudo iptables -I INPUT 2 -s {lan_ipv4} -j DROP
-      sudo iptables -I DOCKER-USER -s {lan_ipv4} -j DROP
+      sudo bash <config folder>/lan-firewall.sh {lan_ipv4}
   - title: "Windrose+ dashboard (only if you turn the mod on)"
     detail: >-
       Bind the mod's dashboard to {games_ipv4} so only CrowsNest can reach it: set server.bind_ip to that

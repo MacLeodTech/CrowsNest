@@ -90,7 +90,8 @@ type e2eManaged struct {
 }
 
 func (f *e2eManaged) Catalogue() []managed.ModuleInfo {
-	return []managed.ModuleInfo{{ID: "demo", Name: "Demo Game", Description: "A game for the browser tests.", Image: "example/demo", DefaultTag: "latest", Allowed: true, Bundled: true}}
+	fits := true
+	return []managed.ModuleInfo{{ID: "demo", Name: "Demo Game", Description: "A game for the browser tests.", Image: "example/demo", DefaultTag: "latest", Allowed: true, Bundled: true, Fits: &fits}}
 }
 func (f *e2eManaged) List() []managed.Info {
 	f.mu.Lock()
@@ -98,17 +99,36 @@ func (f *e2eManaged) List() []managed.Info {
 	return append([]managed.Info{}, f.list...)
 }
 func (f *e2eManaged) Preview(r managed.Request) (*managed.Plan, error) {
+	if r.ID == "lan-demo" { // a game that needs a policy exception: the dashboard asks the admin to accept it
+		done := false
+		return &managed.Plan{Service: r.ID, Scope: r.ID, Fits: false, Reason: "needs an exception", Container: r.ID, Image: "example/demo:latest",
+			Setup: []managed.SetupStep{{Title: "Allow it in policy.yaml", Command: "exceptions:\n  - name: lan-demo", Done: &done,
+				Grants: []string{"Join the Docker network lanbox with the fixed address 10.0.0.9."}, Apply: "docker run --rm crowsnest policy allow-exception --name lan-demo"}}}, nil
+	}
 	return &managed.Plan{Service: r.ID, Scope: r.ID, Fits: true, Container: r.ID, Image: "example/demo:latest", Connect: "host:1234"}, nil
 }
 func (f *e2eManaged) EnableGenerated(r managed.Request) (map[string]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.list = append(f.list, managed.Info{ID: r.ID, Module: r.Module, State: "ready", DisplayName: r.DisplayName})
+	f.list = append(f.list, managed.Info{ID: r.ID, Module: r.Module, State: "ready", DisplayName: r.DisplayName, ContainerMissing: r.ID == "lost-demo"})
+	if len(r.Options) == 0 && len(r.Secrets) == 0 { // "Add with defaults": the panel makes the passwords up
+		return map[string]string{"join_password": "made-up-pw"}, nil
+	}
 	return nil, nil
 }
-func (f *e2eManaged) Update(managed.Request) error                 { return nil }
-func (f *e2eManaged) Refresh(string) error                         { return nil }
-func (f *e2eManaged) Rollback(string) error                        { return nil }
+func (f *e2eManaged) Update(managed.Request) error { return nil }
+func (f *e2eManaged) Refresh(string) error         { return nil }
+func (f *e2eManaged) Rollback(string) error        { return nil }
+func (f *e2eManaged) Repair(id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.list {
+		if f.list[i].ID == id {
+			f.list[i].ContainerMissing = false
+		}
+	}
+	return nil
+}
 func (f *e2eManaged) Disable(string, managed.DisableOptions) error { return nil }
 func (f *e2eManaged) Policy() (managed.PolicyState, error)         { return managed.PolicyState{}, nil }
 func (f *e2eManaged) SetPolicy(managed.PolicyDoc) error            { return nil }

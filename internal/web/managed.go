@@ -21,6 +21,7 @@ type ManagedGames interface {
 	Update(managed.Request) error
 	Refresh(id string) error
 	Rollback(id string) error
+	Repair(id string) error
 	Disable(id string, o managed.DisableOptions) error
 	Policy() (managed.PolicyState, error)
 	SetPolicy(managed.PolicyDoc) error
@@ -257,6 +258,22 @@ func (a *App) handleManagedRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 	a.record(r, id, "updating image")
 	a.pokeGame(id) // re-observe; an id the hub lacks prompts a registry reconcile
+	writeJSON(w, http.StatusAccepted, map[string]string{"id": id, "state": managed.StateInstalling})
+}
+
+// handleManagedRepair recreates the container of a game whose container was deleted from the host, pulling its
+// image again when that is gone too. Refused (409) while the container exists or the game is busy.
+func (a *App) handleManagedRepair(w http.ResponseWriter, r *http.Request) {
+	if !a.managedOn(w) {
+		return
+	}
+	id := r.PathValue("id")
+	if err := a.Managed.Repair(id); err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+	a.record(r, id, "recreating the missing container")
+	a.pokeGame(id)
 	writeJSON(w, http.StatusAccepted, map[string]string{"id": id, "state": managed.StateInstalling})
 }
 

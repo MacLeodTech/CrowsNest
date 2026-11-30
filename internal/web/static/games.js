@@ -67,6 +67,7 @@ function reportImage(g) {
   const name = g.display_name || g.id;
   if (g.state === "failed") { toast(`${name}: ${g.error || "the image change failed"}`, "error"); return; }
   if (kind === "retry") toast(`${name} installed.`, "ok");
+  else if (kind === "repair") toast(`${name} is back: start it when you are ready.`, "ok");
   else if (kind === "rollback") toast(`${name} rolled back to ${shortDigest(g.digest)}.`, "ok");
   else if (g.refresh === "up_to_date") toast(`${name} is already up to date.`, "info");
   else toast(`${name} updated${g.digest ? " to " + shortDigest(g.digest) : ""}.`, "ok");
@@ -100,6 +101,7 @@ function renderFleet(configured) {
     const gl = generatedLine(g);
     if (gl) c.append(gl);
     if (g.state === "failed" && g.error) c.append(el("p", "settings-error", g.error.slice(-300)));
+    if (g.container_missing) c.append(el("p", "settings-error", "This game's container is missing from the host (deleted?). Its settings and data are intact: press Download and recreate to pull the image again and bring it back, then start it as usual."));
     const row = el("div", "fleet-actions");
     const busy = g.state === "installing";
     const dup = el("button", "btn btn-ghost", "Make a copy");
@@ -127,6 +129,18 @@ function renderFleet(configured) {
       const res = await callAPI(`/api/managed/games/${encodeURIComponent(g.id)}/refresh`, { method: "POST" });
       if (!res.ok) toast(await errorText(res, "Update"), "error");
       else { pendingImage[g.id] = failed ? "retry" : "refresh"; toast(`${name}: checking for a new image…`, "info"); }
+      await loadGames();
+    });
+    const fix = el("button", "btn btn-primary", "Download and recreate");
+    fix.type = "button"; fix.hidden = !g.container_missing; fix.disabled = busy;
+    fix.title = "The container was deleted from the host. This pulls the image again if needed and recreates it from the saved settings.";
+    fix.addEventListener("click", async () => {
+      const name = g.display_name || g.id;
+      fix.disabled = true;
+      const res = await callAPI(`/api/managed/games/${encodeURIComponent(g.id)}/repair`, { method: "POST" });
+      if (!res.ok) { toast(await errorText(res, "Recreate"), "error"); fix.disabled = false; return; }
+      pendingImage[g.id] = "repair";
+      toast(`${name}: downloading the image and recreating the container…`, "info");
       await loadGames();
     });
     const back = el("button", "btn btn-ghost", "Roll back");
@@ -172,7 +186,7 @@ function renderFleet(configured) {
     form.hidden = true;
     wipe.addEventListener("click", () => { form.hidden = !form.hidden; });
     buildWipeForm(form, g, wipe);
-    row.append(edit, dup, upd, back, del, wipe);
+    row.append(fix, edit, dup, upd, back, del, wipe);
     c.append(row, form);
     root.append(c);
   });
@@ -230,9 +244,41 @@ function renderCatalogue() {
     if (blocked && m.reason) b.append(el("span", "pick-reason", m.reason));
     b.addEventListener("click", () => choose(m.id));
     const wrap = el("div", "pick-wrap");
-    wrap.append(b, allowBar(m));
+    wrap.append(b, defaultsBar(m), allowBar(m));
     root.append(wrap);
   });
+}
+
+// "Add with defaults": one click sets the game up with its standard ports, its own folder and every password made up,
+// so nothing has to be typed. Offered only where the policy already admits a game from the module.
+function defaultsBar(m) {
+  const bar = el("div", "defaults-bar");
+  if (m.fits !== true || editing || copying) return bar;
+  const btn = el("button", "btn btn-primary", "Add with defaults");
+  btn.type = "button";
+  btn.id = `defaults-${m.id}`;
+  btn.addEventListener("click", () => useDefaults(m, btn));
+  bar.append(btn, el("span", "allow-note", "Standard ports, passwords made up for you. You can change settings afterwards."));
+  return bar;
+}
+
+async function useDefaults(m, btn) {
+  if (editing || copying) return;
+  btn.disabled = true;
+  const req = { id: m.fit_id || m.id, module: m.id, display_name: m.name || m.id, options: {}, secrets: {} };
+  const res = await callAPI("/api/managed/games", { method: "POST", body: JSON.stringify(req) });
+  if (!res.ok) { toast(await errorText(res), "error"); btn.disabled = false; return; }
+  generated = madeUpLine((await res.json().catch(() => ({}))).generated);
+  installId = req.id;
+  seenInstalling[req.id] = true;
+  showProgress(`Setting up ${req.display_name}…`);
+  await loadGames();
+}
+
+// madeUpLine tells the admin the passwords and codes the panel generated, once.
+function madeUpLine(made) {
+  const lines = Object.entries(made || {}).map(([k, v]) => `${k}: ${v}`);
+  return lines.length ? `Made up for you (shown once, write it down): ${lines.join(", ")}` : "";
 }
 
 // Under each card: the ports the game publishes and why, and the switch that lets the guard accept them.
@@ -545,7 +591,15 @@ function renderSetup(steps) {
     const li = el("li", st.done ? "setup-step done" : "setup-step");
     li.append(el("strong", "", (st.done ? "✓ " : "") + st.title));
     if (st.detail) li.append(el("p", "settings-help", st.detail));
-    if (st.command) {
+    if (st.grants && st.grants.length && st.apply) {
+      const review = el("button", "btn btn-primary", "Review what this allows…");
+      review.type = "button";
+      review.addEventListener("click", () => openException(st));
+      li.append(review);
+      const by = el("details", "tech");
+      by.append(el("summary", "", "Or add the block to policy.yaml by hand"), el("pre", "", st.command || ""));
+      li.append(by);
+    } else if (st.command) {
       const pre = el("pre", "", st.command);
       const copy = el("button", "btn btn-ghost", "Copy");
       copy.type = "button";
@@ -558,6 +612,26 @@ function renderSetup(steps) {
     ol.append(li);
   });
 }
+
+// The security pop-up for a game that needs an exception. Accepting only reveals the command: the dashboard never
+// writes policy.yaml, so the admin runs it on the host.
+function openException(st) {
+  const dlg = $("exception-dialog");
+  const ul = $("exception-grants");
+  ul.replaceChildren(...st.grants.map((g) => el("li", "", g)));
+  $("exception-accept").checked = false;
+  $("exception-apply").hidden = true;
+  $("exception-command").textContent = st.apply;
+  $("exception-copy").textContent = "Copy";
+  dlg.showModal();
+}
+$("exception-accept").addEventListener("change", (e) => { $("exception-apply").hidden = !e.target.checked; });
+$("exception-copy").addEventListener("click", async () => {
+  const b = $("exception-copy");
+  try { await navigator.clipboard.writeText($("exception-command").textContent); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; }
+});
+$("exception-recheck").addEventListener("click", () => { $("exception-dialog").close(); schedulePreview(); });
+$("exception-cancel").addEventListener("click", () => $("exception-dialog").close());
 
 // ---------- enable / edit ----------
 form.addEventListener("submit", async (e) => {
@@ -572,9 +646,7 @@ form.addEventListener("submit", async (e) => {
   if (!res.ok) { showError(await errorText(res)); $("enable").disabled = false; return; }
   if (copying) leaveCopy();
   if (!editing) {
-    const made = (await res.json().catch(() => ({}))).generated || {};
-    const lines = Object.entries(made).map(([k, v]) => `${k}: ${v}`);
-    generated = lines.length ? `Made up for you (shown once, write it down): ${lines.join(", ")}` : "";
+    generated = madeUpLine((await res.json().catch(() => ({}))).generated);
   }
   installId = req.id;
   seenInstalling[req.id] = true;

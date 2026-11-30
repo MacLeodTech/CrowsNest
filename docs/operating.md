@@ -56,7 +56,7 @@ Any signed-in user can change these from **Settings** on the dashboard, and the 
 
 `config.yaml` holds the defaults. Whatever is saved from the dashboard is written to `server.settings_file`
 (default `/app/data/settings.json`) and takes precedence from then on. Mount a directory there so it survives
-container recreation (`${USERDIR}/crowsnest/config:/app/data` in `compose.yaml.example`; it must be writable by uid
+container recreation (`${USERDIR}/crowsnest/config:/app/data` in `docs/examples/compose.yaml.example`; it must be writable by uid
 1000). Delete the file to go back to the `config.yaml` values.
 
 ## Notifications

@@ -2,7 +2,7 @@
 #
 # Copy this file to config.yaml and edit it, then bind-mount it into the
 # container at /app/config.yaml (or point CROWSNEST_CONFIG elsewhere).
-# See compose.yaml.example for the matching Docker Compose setup and
+# See docs/examples/compose.yaml.example for the matching Docker Compose setup and
 # docs/archive/implementation-plan.md for the full schema/behavior reference.
 
 server:
@@ -14,7 +14,7 @@ server:
   # trusted_proxies: ["10.0.0.0/8"]           # CIDRs allowed to set X-Forwarded-For
   # docker_host: tcp://dockerproxy:2375       # route docker/compose calls through a
                                                # docker-socket-proxy instead of the raw
-                                               # socket mount — see compose.yaml.example
+                                               # socket mount — see docs/examples/compose.yaml.example
   # secure_cookies: true                      # set once a TLS-terminating reverse proxy
                                                # sits in front of CrowsNest; marks the
                                                # session cookie Secure and adds HSTS

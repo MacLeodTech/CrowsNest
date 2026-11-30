@@ -4,6 +4,45 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
+## First-run setup (2026-11-29)
+
+- **`lan-firewall.sh` for LAN (macvlan) games**: `crowsnest init` writes it next to `config.yaml`. `sudo bash
+  lan-firewall.sh <address>` adds the rules that keep a LAN game container away from the host, keeps them across
+  reboots with a systemd unit, is safe to run twice, and `--remove <address>` takes them away. Windrose's host steps
+  on the Games page show the command with your address filled in. Tested against a stand-in `iptables`.
+- **Windrose (and any game that needs a policy exception) no longer means hand-editing `policy.yaml`**: the form's
+  **Review what this allows…** opens a pop-up that says in plain words what the container would be allowed to do (a
+  LAN address, no syscall filter), and after you accept it shows one command, with your values filled in, for the
+  new host-side `crowsnest policy allow-exception`. It writes only that exception, refuses a duplicate, and leaves the
+  file alone if the result would not load. The dashboard still never writes the policy: accepting grants nothing
+  until the command is run on the host.
+- **"Add with defaults" on the Games page**: one click under each game the policy admits adds it with its standard
+  ports, its own folder and every password made up (shown once), nothing typed. A test brings up every bundled game
+  that needs no exception from only a module and an id under the quickstart policy; a browser test covers the click.
+- **`crowsnest init`** writes a working quickstart: `compose.yaml` and `.env` in one folder (`--dir`), and `config.yaml`,
+  `policy/policy.yaml`, `data/` and `games/` in another (`--config-dir`, so a shared compose folder can stay tidy).
+  It reads the Docker group id from the socket, creates the folders owned by uid 1000, allows the bundled games
+  that fit the policy as it stands (Valheim and Palworld; Windrose needs a policy exception only the operator can write,
+  so `init` says so and leaves it out unless `--games all`) by writing the `allowed.json` the Games page's switch
+  writes, turns the policy's `exec` on (every bundled game declares a backup command, and the guard refuses the game
+  without it; `--exec=false` undoes that), and never overwrites a file. The quickstart's files are embedded in the binary, so they cannot drift.
+- **`compose.yaml` mounts through `CROWSNEST_DIR`** (default: its own folder), and the repo's `.env.example` follows
+  `latest` instead of a stale pin (the release tarball still pins itself).
+- **Fix: `docker compose exec crowsnest crowsnest doctor` (the command the docs give) failed** with "executable not
+  found in $PATH"; the image now links the binary into `/usr/local/bin`. Doctor's note that the games folder is a
+  host path it cannot see is information, not a warning, on a correct install.
+- **`compose.yaml.example` (hand-configured, socket mounted into the panel) moved to `docs/examples/`**, with a banner
+  pointing at the quickstart; `docs/setup.md` gained "Building from source" (both Dockerfile targets, run through the
+  quickstart with `--tag local`).
+- CI brings the quickstart up from nothing on every change (`init`, `docker compose up`, the setup page, `doctor`).
+  `docs/publishing.md` no longer says the packages are private.
+
+## Edge SSO (2026-11-23)
+
+- **`GET /auth/edge`** signs in with the Google ID token a trusted front door (Caddy + oauth2-proxy) forwards
+  (`CROWSNEST_EDGE_AUDIENCE`, peer in `server.trusted_proxies`), on the same allow-list as the Google button.
+  `CROWSNEST_AUTO_EDGE=true` sends `/login` straight there; sign-out lands on `/login?manual=1`. See `docs/login-flows.md`.
+
 ## The binary knows its version (2026-11-19)
 
 - **`crowsnest version`** prints the release number, and the startup log line shows it. The release workflow passes the

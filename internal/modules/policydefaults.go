@@ -30,6 +30,14 @@ func PolicyDefaults(p Platform) dockerguard.Defaults {
 	return d
 }
 
+// NeedsException is true for a module that asks for more than the policy envelope ever grants by itself (a LAN
+// address, a pinned IPv4, a relaxed seccomp profile): a game from it fits only when policy.yaml carries an exception
+// for its id, which only the operator can write.
+func (m *Manifest) NeedsException() bool {
+	rt := m.Runtime
+	return len(rt.SecOpts) > 0 || len(rt.Networks) > 0 || rt.GamesIPv4Option != ""
+}
+
 // PortSpec is a module port written as the policy writes it, "25565/tcp".
 func PortSpec(p RuntimePort) string {
 	proto := p.Proto
