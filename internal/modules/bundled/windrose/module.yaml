@@ -62,7 +62,7 @@ host_setup:
     detail: >-
       Windrose joins your LAN through a macvlan network, so players' invite-code relay sees a real LAN address.
       Check it exists. If it does not, create it on the NIC that faces your LAN, with your LAN's subnet and
-      gateway, and an ip-range that does not overlap your router's DHCP pool. (compose.yaml.example declares the
+      gateway, and an ip-range that does not overlap your router's DHCP pool. (docs/examples/compose.yaml.example declares the
       same network as `lan`, driven by the LAN_* values in .env: fill them in and run
       docker compose --profile windrose up --no-start instead.)
     command: >-

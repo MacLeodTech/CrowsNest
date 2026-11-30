@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"regexp"
 	"slices"
@@ -460,7 +461,11 @@ func (m *Manager) setupSteps(r Request, mf *modules.Manifest, rd *modules.Render
 		if fits {
 			detail = "The policy already has an exception that covers this game exactly as set up here."
 		}
-		steps = append(steps, SetupStep{Title: "Allow it in policy.yaml", Detail: detail, Command: strings.TrimRight(string(b), "\n"), Done: &done})
+		step := SetupStep{Title: "Allow it in policy.yaml", Detail: detail, Command: strings.TrimRight(string(b), "\n"), Done: &done}
+		if !fits {
+			step.Grants, step.Apply = exceptionGrants(ex), exceptionCommand(ex)
+		}
+		steps = append(steps, step)
 	}
 	fill := func(t string) string {
 		return setupRef.ReplaceAllStringFunc(t, func(ref string) string {
@@ -490,4 +495,43 @@ func (m *Manager) setupSteps(r Request, mf *modules.Manifest, rd *modules.Render
 		steps = append(steps, SetupStep{Title: fill(h.Title), Detail: fill(h.Detail), Command: fill(h.Command)})
 	}
 	return steps
+}
+
+// exceptionGrants says, in plain words, what an exception lets its one container do.
+func exceptionGrants(ex dockerguard.Exception) []string {
+	g := []string{"Only a container named " + ex.Name + ", running " + ex.Image + ", gets any of this. Nothing else on the host does."}
+	for _, n := range slices.Sorted(maps.Keys(ex.Networks)) {
+		if ips := ex.Networks[n]; len(ips) > 0 {
+			g = append(g, fmt.Sprintf("Join the Docker network %s with the fixed address %s. On a LAN (macvlan) network that address is a peer on your real network, outside the host's own firewall rules unless you add them.", n, strings.Join(ips, ", ")))
+		} else {
+			g = append(g, "Join the Docker network "+n+".")
+		}
+	}
+	for _, o := range ex.SecOpts {
+		if strings.HasPrefix(o, "seccomp=unconfined") {
+			g = append(g, "Run without the default syscall filter (seccomp=unconfined), which weakens the container's isolation from the host kernel.")
+		} else {
+			g = append(g, "Use the security option "+o+".")
+		}
+	}
+	return g
+}
+
+// exceptionCommand is the host command that writes the exception: the same released image, with the policy folder
+// mounted writable for that one run. The dashboard's own mount of it is read-only and stays so.
+func exceptionCommand(ex dockerguard.Exception) string {
+	var b strings.Builder
+	b.WriteString(`docker run --rm --user 0 -v "<your policy folder>":/p ghcr.io/macleodtech/crowsnest:latest \` + "\n")
+	fmt.Fprintf(&b, "  policy allow-exception --file /p/policy.yaml --name %s --image %s", ex.Name, ex.Image)
+	for _, n := range slices.Sorted(maps.Keys(ex.Networks)) {
+		if ips := ex.Networks[n]; len(ips) > 0 {
+			fmt.Fprintf(&b, " --network %s=%s", n, ips[0])
+		} else {
+			fmt.Fprintf(&b, " --network %s", n)
+		}
+	}
+	for _, o := range ex.SecOpts {
+		fmt.Fprintf(&b, " --secopt %s", o)
+	}
+	return b.String()
 }

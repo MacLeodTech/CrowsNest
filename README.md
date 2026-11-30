@@ -134,8 +134,8 @@ What I haven't verified against real servers yet:
 
 The Minecraft, Source, Don't Starve Together and 7 Days to Die modules (published in
 [crowsnest-modules](https://github.com/MacLeodTech/crowsnest-modules)) were written and tested against sample logs, not
-against servers I run. Treat them as a starting point. The quickstart stack hasn't been run end to end on a clean machine
-either, though its config and policy are checked by a test. Installing and updating a module from a URL, per-device
+against servers I run. Treat them as a starting point. The quickstart is brought up from nothing in CI on every change (`init`, `docker compose up`, `doctor`), though I
+have only run it day to day on my own host. Installing and updating a module from a URL, per-device
 sessions and the offsite copy have been run in tests and on a test copy of the stack, not yet on the setup I use every
 day. [`docs/archive/implementation-plan.md`](docs/archive/implementation-plan.md)
 has the history and the open items, and [`roadmap.md`](roadmap.md) has what's next.
@@ -171,30 +171,54 @@ signing key for `managed.trusted_keys` is in that README.
 
 ## Running it
 
-Images are published to `ghcr.io/macleodtech/crowsnest` (`:latest`, `:X.Y.Z`, `:X.Y`, `:sha-<commit>` and `:dev`),
-scanned, signed with cosign and shipped with an SBOM ([publishing](docs/publishing.md)). You don't need a Go
-toolchain, but you do need the [`quickstart/`](quickstart/README.md) folder, so clone the repository (or copy that
-folder).
+Images are published to `ghcr.io/macleodtech/crowsnest` (`:latest`, `:X.Y.Z`, `:X.Y`, `:sha-<commit>` and `:dev`) and
+`ghcr.io/macleodtech/crowsnest-guard`. They are public, so there is nothing to log in to, and they are scanned, signed
+with cosign and shipped with an SBOM ([publishing](docs/publishing.md)). You need Docker with Compose, and no clone.
 
-**The fastest start** is the quickstart: the panel plus the guard, with no games configured. You add games from the
-web page.
+**The fastest start**: the panel plus the guard, with Valheim and Palworld already allowed on their own
+ports (backups on too). `init` writes the compose file, the config and the policy, finds your Docker group id, and creates and owns
+the folders, so there is nothing to edit first.
 
 ```sh
-cd quickstart
-cp .env.example .env                       # set DOCKER_GID: stat -c '%g' /var/run/docker.sock
-sudo mkdir -p /srv/games && sudo chown 1000:1000 /srv/games
-mkdir -p data/managed && sudo chown -R 1000:1000 data
+mkdir crowsnest && cd crowsnest
+docker run --rm --user 0 -v "$PWD":"$PWD" -w "$PWD" -v /var/run/docker.sock:/var/run/docker.sock:ro \
+  ghcr.io/macleodtech/crowsnest:latest init
 docker compose up -d
+docker compose logs crowsnest                      # shows the setup code
 docker compose exec crowsnest crowsnest doctor     # checks Docker access, permissions, the policy; says what to fix
-docker compose logs crowsnest                       # shows the setup code
 ```
 
 Open <http://localhost:5000> (the panel listens on this machine only until you set `CROWSNEST_BIND` in `.env`, and
 you should put HTTPS in front before exposing it), enter the setup code and choose the first admin's name and
-passphrase. There are no default credentials. Then open **Games**, pick a game and add it.
+passphrase. There are no default credentials. Then open **Games** and press **Add with defaults** under a game: it
+gets its standard ports and passwords made up for you, with nothing to fill in. (Pick the game instead to name it and
+choose its settings.)
 
-Prefer to define games by hand in `config.yaml` (with containers you create yourself), or to see how CrowsNest reaches Docker (the
-guard, or a socket proxy)? That is [docs/setup.md](docs/setup.md).
+`init` never overwrites a file, so it is safe to run again. Its options (`crowsnest init -h`):
+
+- **Keep the compose file apart from the rest**, as in a shared `compose_includes` folder:
+  `init --config-dir "$USERDIR/crowsnest"` (mount that folder into the `docker run` the same way as `$PWD`).
+  `compose.yaml` and `.env` stay where you ran it; `config.yaml`, `policy/policy.yaml`, `data/` and `games/` go in the
+  config folder, and `.env` gets `CROWSNEST_DIR` pointing at it.
+- `--games valheim` allows only some of the bundled games (`none` allows none; you then switch them on under Games).
+  The default is every bundled game that fits the policy as it stands. Windrose is left out: it joins your LAN and
+  needs a relaxed security profile, which is an exception only you can write in `policy.yaml` on the host
+  (`--games all` switches it on; [docs/modules.md](docs/modules.md) has the exception).
+  `--exec=false` stops games running the backup command their module declares (each bundled game has one, so they
+  could then not be added). `--bind`, `--tz`, `--tag` and `--games-root` set the listen address, timezone, release
+  and where game data lives.
+
+**The policy** (`policy/policy.yaml`) is the limit the panel cannot change, and a fresh install rarely needs to touch
+it: the games `init` allows already carry their ports. The web page can show the policy and, if you opt in, tighten it
+(`managed.policy_editable`), but never widen it: widening is a deliberate edit of that file on the host, because a
+panel that could widen its own limits would make the limits pointless. See [docs/modules.md](docs/modules.md).
+
+Prefer to download files? The release page's `quickstart.tar.gz` is the same stack pinned to that release, and
+[`quickstart/README.md`](quickstart/README.md) walks through it by hand.
+
+Prefer to define games by hand in `config.yaml` (with containers you create yourself), to see how CrowsNest reaches
+Docker (the guard, or a socket proxy), or to build the images from source? That is [docs/setup.md](docs/setup.md); the
+hand-configured compose file is [`docs/examples/compose.yaml.example`](docs/examples/compose.yaml.example).
 
 ## What it does
 

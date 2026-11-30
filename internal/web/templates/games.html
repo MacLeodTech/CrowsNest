@@ -75,6 +75,7 @@
   <h2 class="section-title">// add a game</h2>
 
   <h3 class="step-title"><span class="step-num">1</span> Choose a game</h3>
+  <p class="hero-sub">In a hurry? <b>Add with defaults</b> under a game sets it up with its standard ports and passwords made up for you. Or pick a game to name it and choose its settings.</p>
   <div id="catalogue" class="catalogue" role="radiogroup" aria-label="Game"></div>
 
   <form id="setup" class="setup" autocomplete="off" hidden>
@@ -119,6 +120,20 @@
         <p class="settings-help">The dashboard can't do these for you, on purpose. They are filled in from the form.</p>
         <ol id="host-setup-list"></ol>
       </section>
+      <dialog id="exception-dialog" class="exception-dialog" aria-labelledby="exception-title">
+        <h3 id="exception-title">This game needs a safety exception</h3>
+        <p class="settings-help">CrowsNest normally keeps game containers inside tight limits. This game asks for more. If you accept, this is all it would be allowed to do:</p>
+        <ul id="exception-grants"></ul>
+        <p class="settings-help">The dashboard can't grant this itself, on purpose: if it could, anyone who broke into it could widen its own limits. Accepting shows you one command to run on the host, and you can remove the exception from policy.yaml at any time.</p>
+        <label class="check"><input type="checkbox" id="exception-accept"> I understand this and accept it for this game</label>
+        <div id="exception-apply" hidden>
+          <p class="settings-help">Run this on the host (replace the folder with the one that holds your policy.yaml). The guard applies it within seconds.</p>
+          <pre id="exception-command"></pre>
+          <button type="button" id="exception-copy" class="btn btn-ghost">Copy</button>
+          <button type="button" id="exception-recheck" class="btn btn-primary">I ran it: check again</button>
+        </div>
+        <p><button type="button" id="exception-cancel" class="btn btn-ghost">Close</button></p>
+      </dialog>
       <details class="tech" id="tech">
         <summary>Technical details</summary>
         <p class="settings-help">The compose service and Docker guard scope this produces.</p>

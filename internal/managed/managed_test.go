@@ -854,6 +854,16 @@ func TestWindrosePreviewGivesHostSteps(t *testing.T) {
 			t.Errorf("generated exception lacks %q:\n%s", want, first.Command)
 		}
 	}
+	// the pop-up's words and the host command that writes it
+	grants := strings.Join(first.Grants, "\n")
+	for _, want := range []string{"windrose", "10.0.1.16", "192.168.0.50", "seccomp=unconfined"} {
+		if !strings.Contains(grants+first.Apply, want) {
+			t.Errorf("the pop-up text or host command lacks %q:\n%s\n%s", want, grants, first.Apply)
+		}
+	}
+	if !strings.Contains(first.Apply, "policy allow-exception") || !strings.Contains(first.Apply, "--network dockervlan=10.0.1.16") {
+		t.Errorf("host command: %s", first.Apply)
+	}
 	// what it generated must be accepted by the policy parser and admit this very game
 	pol, err := dockerguard.ParsePolicy([]byte(policy + "\n" + first.Command + "\n"))
 	if err != nil {
@@ -882,6 +892,9 @@ func TestWindrosePreviewGivesHostSteps(t *testing.T) {
 	}
 	if plan, _ = m.Preview(windroseReq); plan.Setup[0].Done == nil || !*plan.Setup[0].Done {
 		t.Errorf("step not marked done: %+v", plan.Setup[0])
+	}
+	if d := plan.Setup[0]; len(d.Grants) != 0 || d.Apply != "" {
+		t.Errorf("a game the policy already admits must not ask for the exception again: %+v", d)
 	}
 }
 

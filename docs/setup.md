@@ -10,14 +10,15 @@ Images are published to `ghcr.io/macleodtech/crowsnest` (`:latest`, `:X.Y.Z`, `:
 passes the CI and security gate before a release is cut. Images are scanned, signed with cosign and shipped with an
 SBOM; see [publishing.md](publishing.md). You don't need a Go toolchain.
 
-**The fastest start** is [`quickstart/`](../quickstart/README.md): the panel plus the guard, with no games
-configured. You add games from the web page. At any point,
+**The fastest start** is `crowsnest init` (see the [README](../README.md#running-it)), which writes the
+[`quickstart/`](../quickstart/README.md) stack: the panel plus the guard, with the bundled games already allowed. You
+add games from the web page. At any point,
 `docker compose exec crowsnest crowsnest doctor` checks Docker access, file permissions, the policy and a few safety
 settings, and tells you what to fix.
 
 The steps below are the longer, hand-configured setup, where games are defined in `config.yaml` and a compose file.
 
-1. Copy [`config.yaml.example`](../config.yaml.example) to `config.yaml`, [`compose.yaml.example`](../compose.yaml.example)
+1. Copy [`config.yaml.example`](../config.yaml.example) to `config.yaml`, [`compose.yaml.example`](examples/compose.yaml.example)
    to `compose.yaml` and [`.env.example`](../.env.example) to `.env`, and edit them. `config.yaml` holds paths,
    timezone and integrations, `compose.yaml` holds volumes and ports, and `.env` holds secrets and host-specific
    values (it's git-ignored).
@@ -35,9 +36,27 @@ The steps below are the longer, hand-configured setup, where games are defined i
    credentials. If you'd rather use the command line,
    `docker compose exec crowsnest crowsnest set-password <username>` works too.
 
+## Building from source
+
+The released images are what the quickstart pulls, so you only build for local changes. The Dockerfile has two
+targets: the default is the panel, and `guard` is the guard on its own (a static binary on `scratch`).
+
+```sh
+git clone https://github.com/MacLeodTech/crowsnest && cd crowsnest
+docker build -t ghcr.io/macleodtech/crowsnest:local .
+docker build --target guard -t ghcr.io/macleodtech/crowsnest-guard:local .
+mkdir ~/crowsnest-test && go run ./cmd/crowsnest init --dir ~/crowsnest-test --tag local
+cd ~/crowsnest-test && docker compose up -d
+```
+
+Tagging the builds with the registry names and `--tag local` makes the quickstart's compose file use them instead of
+pulling (a local tag is never looked up on the registry). `--build-arg VERSION=1.2.3` sets the number
+`crowsnest version` prints; without it a build reports `dev`. CI runs these same steps on every change.
+If your uid is not 1000, run `init` with `sudo` so it can hand the data folders to the panel's user.
+
 ## Docker socket access
 
-`compose.yaml.example` mounts `/var/run/docker.sock` straight into the crowsnest container by default. That's the
+[`compose.yaml.example`](examples/compose.yaml.example) mounts `/var/run/docker.sock` straight into the crowsnest container by default. That's the
 simplest setup, but anything that runs arbitrary code inside the container then has root-equivalent control of the
 host. I'd only use it on a machine where that's acceptable.
 

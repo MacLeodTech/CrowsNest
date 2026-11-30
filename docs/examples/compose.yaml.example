@@ -1,3 +1,9 @@
+# NOT THE FASTEST START. For a first install use the quickstart (`crowsnest init`, see the README): it puts a guard in
+# front of the Docker socket and adds games from the web page. This file is the hand-configured alternative, where games
+# are defined in config.yaml and their containers are created here, and it mounts the Docker socket into the panel by
+# default. Copy it, config.yaml.example and .env.example (from the repo root) to your own folder; paths below are
+# relative to that folder.
+#
 # Example Docker Compose stack for CrowsNest and the three game servers it
 # controls. Copy to compose.yaml, copy .env.example to .env and fill in your
 # secrets/paths, then start only the controller by default:
@@ -49,8 +55,8 @@ name: crowsnest
 services:
   crowsnest:
     image: ghcr.io/macleodtech/crowsnest:latest
-    # Building from source instead (e.g. local changes):
-    # build: .
+    # Building from source instead (see docs/setup.md, "Building from source"):
+    # build: /path/to/your/clone/of/crowsnest
     container_name: crowsnest
     restart: unless-stopped
     ports:

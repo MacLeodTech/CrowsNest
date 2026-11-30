@@ -181,7 +181,7 @@ type ServerConfig struct {
 	// DockerHost, when set, points every docker/docker-compose CLI call at
 	// this daemon instead of the local /var/run/docker.sock — e.g.
 	// "tcp://docker-socket-proxy:2375" to run against a docker-socket-proxy
-	// (see compose.yaml.example) instead of mounting the raw socket into
+	// (see docs/examples/compose.yaml.example) instead of mounting the raw socket into
 	// this container. Empty (the default) leaves the docker CLI's own
 	// resolution in place (DOCKER_HOST env var, then the local socket).
 	DockerHost string `yaml:"docker_host"`

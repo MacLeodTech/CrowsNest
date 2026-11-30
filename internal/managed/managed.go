@@ -179,6 +179,10 @@ type SetupStep struct {
 	Detail  string `json:"detail,omitempty"`
 	Command string `json:"command,omitempty"` // text to copy
 	Done    *bool  `json:"done,omitempty"`    // known to be done (nil = cannot be told from here)
+	// Grants and Apply mark a step that loosens the policy for one container: what it would be allowed to do, in
+	// plain words (the dashboard asks the admin to accept it), and the one command that writes it on the host.
+	Grants []string `json:"grants,omitempty"`
+	Apply  string   `json:"apply,omitempty"`
 }
 
 const (

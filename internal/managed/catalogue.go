@@ -83,7 +83,7 @@ func (m *Manager) Catalogue() []ModuleInfo {
 		}
 		rt := mf.Runtime
 		mi := ModuleInfo{ID: mf.ID, Name: mf.Name, NeedsImage: mf.Runtime.Image == "",
-			NeedsException: len(rt.SecOpts) > 0 || len(rt.Networks) > 0 || rt.GamesIPv4Option != "",
+			NeedsException: mf.NeedsException(),
 			Description:    mf.Description, Image: mf.Runtime.Image, HasBackup: mf.Backup != nil,
 			DefaultTag: cmp.Or(rt.Tag, "latest"), StableTag: rt.StableTag}
 		for _, p := range mf.Runtime.Ports {

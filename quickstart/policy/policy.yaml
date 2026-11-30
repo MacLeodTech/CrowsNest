@@ -6,7 +6,7 @@ games_root: /srv/games                  # game data may only be bound from insid
 # ports: ["8200-8299/udp", "25560-25599/tcp", "2456-2499/udp"]   # optional: room for a second or third server of a game
 #                                       # (the next free port in these ranges is picked for you)
 host_ips: []
-exec: false                             # true lets games run the backup command declared in their module
+exec: true                              # lets games run the backup command their module declares (each bundled game has one); false refuses those games
 pin_digests: true                       # run images by digest so an upstream push changes nothing until you update
 # max_memory: 16g                      # optional: the most memory any one game may be given; the guard then requires every
 #                                       # create to carry a Memory limit at or under it (docs/modules.md)

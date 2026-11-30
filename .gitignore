@@ -13,3 +13,6 @@
 # quickstart state
 quickstart/.env
 quickstart/data/
+
+# CodeGraph index (local)
+.codegraph/

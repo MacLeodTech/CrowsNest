@@ -124,6 +124,16 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
+	case "policy":
+		if err := runPolicy(os.Args[2:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+	case "init":
+		if err := runInit(os.Args[2:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
 	case "doctor":
 		cfg, err := config.Load(configPath())
 		if err != nil {
@@ -197,7 +207,7 @@ func main() {
 			log.Fatal(err)
 		}
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (want: serve, doctor, module, execguard, guard, healthcheck, set-password, set-role, set-games, set-start-only, revoke-sessions, enable-password-login)\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q (want: serve, init, policy, doctor, module, execguard, guard, healthcheck, set-password, set-role, set-games, set-start-only, revoke-sessions, enable-password-login)\n", cmd)
 		os.Exit(2)
 	}
 }

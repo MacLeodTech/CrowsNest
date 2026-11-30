@@ -6,6 +6,9 @@
 # The panel can only reach the guard (an internal network), and the guard only does what policy/policy.yaml
 # allows. The guard also runs the exec allowlist (`--exec`), which only matters once a game has a backup
 # command and the policy turns exec on. Read README.md in this folder first.
+#
+# This file and .env can live in your own compose folder; the config, the policy and the data live in
+# CROWSNEST_DIR (set in .env; this folder when unset): config.yaml, policy/policy.yaml, data/.
 name: crowsnest
 
 x-hardening: &hardening
@@ -29,9 +32,9 @@ services:
     pids_limit: 256
     mem_limit: 512m
     volumes:
-      - ./config.yaml:/app/config.yaml:ro
-      - ./data:/app/data                         # users, session secret, settings, activity log, dashboard games
-      - ./policy:/etc/crowsnest/policy:ro        # the limits the dashboard cannot change
+      - ${CROWSNEST_DIR:-.}/config.yaml:/app/config.yaml:ro
+      - ${CROWSNEST_DIR:-.}/data:/app/data                         # users, session secret, settings, activity log, dashboard games
+      - ${CROWSNEST_DIR:-.}/policy:/etc/crowsnest/policy:ro        # the limits the dashboard cannot change
       # Shared backups folder (optional, see docs/backups.md): one sub-folder per game, so three servers of
       # one game keep three sets. Point BACKUPS_DIR at an external drive if you like. Read-write.
       # - ${BACKUPS_DIR:?set BACKUPS_DIR in .env to an absolute path}:/game-backups
@@ -62,11 +65,11 @@ services:
       retries: 3
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./config.yaml:/app/config.yaml:ro        # for the exec allowlist
-      - ./data/managed:/etc/crowsnest/managed:ro
-      - ./data/managed:/app/data/managed:ro      # the same folder where config.yaml says it is
-      - ./policy:/etc/crowsnest/policy:ro
-      - ./data/modules:/app/data/modules:ro
+      - ${CROWSNEST_DIR:-.}/config.yaml:/app/config.yaml:ro        # for the exec allowlist
+      - ${CROWSNEST_DIR:-.}/data/managed:/etc/crowsnest/managed:ro
+      - ${CROWSNEST_DIR:-.}/data/managed:/app/data/managed:ro      # the same folder where config.yaml says it is
+      - ${CROWSNEST_DIR:-.}/policy:/etc/crowsnest/policy:ro
+      - ${CROWSNEST_DIR:-.}/data/modules:/app/data/modules:ro
     networks: [crowsnest-docker]
 
 networks:

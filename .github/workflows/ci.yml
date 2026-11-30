@@ -79,10 +79,57 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: |
-          cp compose.yaml.example compose.yaml
+          cp docs/examples/compose.yaml.example compose.yaml
           cp .env.example .env
           docker compose config -q
           for p in windrose valheim palworld; do docker compose --profile "$p" config -q; done
+
+  quickstart:
+    name: quickstart boots on a clean host (init, compose up, doctor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # What a newcomer does, with this commit's images in place of the released ones: `crowsnest init` writes the
+      # stack, compose starts it, and the documented checks pass.
+      - run: |
+          docker build -t ghcr.io/macleodtech/crowsnest:ci .
+          docker build --target guard -t ghcr.io/macleodtech/crowsnest-guard:ci .
+      - name: crowsnest init
+        run: |
+          stack="$RUNNER_TEMP/stack"; cfg="$RUNNER_TEMP/crowsnest"
+          mkdir -p "$stack"
+          docker run --rm --user 0 -v "$RUNNER_TEMP:$RUNNER_TEMP" -w "$stack" \
+            -v /var/run/docker.sock:/var/run/docker.sock:ro \
+            ghcr.io/macleodtech/crowsnest:ci init --config-dir "$cfg" --tag ci
+      - name: docker compose up
+        working-directory: ${{ runner.temp }}/stack
+        run: docker compose up -d --wait --wait-timeout 120
+      - name: the first-run page answers
+        run: curl -fsS http://127.0.0.1:5000/setup -o /dev/null
+      - name: crowsnest doctor (the command the docs give)
+        working-directory: ${{ runner.temp }}/stack
+        run: docker compose exec -T crowsnest crowsnest doctor
+      - name: first-run setup, then the allowed games fit the generated policy
+        working-directory: ${{ runner.temp }}/stack
+        run: |
+          B=http://127.0.0.1:5000; J="$RUNNER_TEMP/jar"
+          code=$(docker compose logs crowsnest 2>&1 | grep -o 'setup code [0-9a-f]*' | head -1 | awk '{print $3}')
+          curl -fsS -c "$J" -H 'Content-Type: application/json' -d "{\"code\":\"$code\",\"username\":\"admin\",\"password\":\"correct horse battery\"}" "$B/setup"
+          curl -fsS -c "$J" -b "$J" -H 'Content-Type: application/json' -d '{"username":"admin","password":"correct horse battery"}' "$B/login" > /dev/null
+          curl -fsS -b "$J" "$B/api/managed/modules" | python3 -c '
+          import sys, json
+          mods = {m["id"]: m for m in json.load(sys.stdin)}
+          bad = [i for i in ("valheim", "palworld") if not (mods[i]["allowed"] and mods[i].get("fits"))]
+          for i in bad: print("not ready after init:", i, mods[i].get("reason"))
+          sys.exit(1 if bad else 0)'
+      - name: logs
+        if: failure()
+        working-directory: ${{ runner.temp }}/stack
+        run: docker compose logs
+      - name: down
+        if: always()
+        working-directory: ${{ runner.temp }}/stack
+        run: docker compose down -v || true
 
   sast-sca:
     name: SAST + SCA (gosec, govulncheck, gitleaks, Trivy fs)

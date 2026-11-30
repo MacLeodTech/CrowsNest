@@ -83,7 +83,7 @@ func runDoctor(cfg *config.Config, docker dockerPinger, w io.Writer) int {
 	}
 	if h := cfg.Server.DockerHost; h == "" || strings.HasPrefix(h, "unix://") {
 		r.add(docWarn, "the panel talks to the raw Docker socket, which is root on the host if the panel is ever compromised",
-			"put the scoped guard in front of it and set server.docker_host (see compose.yaml.example)")
+			"put the scoped guard in front of it and set server.docker_host (see docs/examples/compose.yaml.example)")
 	} else {
 		r.add(docOK, "Docker is reached through "+h+", not the raw socket", "")
 	}
@@ -328,8 +328,10 @@ func doctorManaged(r *doctorReport, cfg *config.Config) {
 	doctorSuid(r, "the games folder", pol.GamesRoot, "/proc/self/mountinfo")
 	doctorSymlinks(r, "the games folder", pol.GamesRoot)
 	if fi, err := os.Stat(pol.GamesRoot); err != nil || !fi.IsDir() {
-		r.add(docWarn, fmt.Sprintf("the policy's games_root %s is not a folder this process can see", pol.GamesRoot),
-			"that path is the host's; it need not exist inside the panel, but check it exists on the host")
+		// The panel never mounts the games folder (the guard binds it for games), so on a correct install it is
+		// invisible from here: a note to check on the host, not a warning on every fresh install.
+		r.add(docInfo, fmt.Sprintf("the policy's games_root %s is not a folder this process can see", pol.GamesRoot),
+			"that path is the host's; it need not exist inside the panel, but check it exists on the host (`crowsnest init` creates it)")
 	}
 	if cfg.Platform.BackupsRoot != "" {
 		want := cfg.Platform.HostBackupsRoot

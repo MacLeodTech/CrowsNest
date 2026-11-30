@@ -241,7 +241,7 @@ its scopes. Set `GUARD_ALLOW_FROM` on the guard to the panel's address or subnet
 compose so the range does not move. Unset, any container on that network may use the guard, and the guard says so at
 start. Keep that network to the panel and the guard, and never attach a game to it.
 
-- **Ports come from the games you allow.** On the Games page each bundled game has a switch. Turning it on asks
+- **Ports come from the games you allow.** On the Games page each bundled game has a switch. (`crowsnest init` switches on the bundled games that need no policy exception, by writing the same file, and turns `exec` on because each declares a backup command; `--games none` leaves them off, `--games all` adds Windrose.) Turning it on asks
   for your password, is written to the history, and adds that game's published ports (shown under the card with
   the module's reason for each) to what the guard accepts. It is stored in `allowed.json` beside the managed
   scopes file; the guard only adds ports a *bundled* module declares, so the file cannot open anything else. A
@@ -306,6 +306,12 @@ exceptions:
     secopts: [seccomp=unconfined]        # the only security options it may ask for
 ```
 
+- **Adding one without editing the file.** Choosing a game that needs one (Windrose) shows **Review what this
+  allows…** on the Games page: a pop-up lists in plain words what the container would be allowed to do, and once you
+  accept it shows one command with your values filled in. Run it on the host, with the policy folder mounted:
+  `docker run --rm --user 0 -v /path/to/policy:/p ghcr.io/macleodtech/crowsnest:latest policy allow-exception --file /p/policy.yaml --name windrose --image … --network dockervlan=10.0.1.16 --secopt seccomp=unconfined`.
+  It refuses a name that already has an exception and leaves the file as it was if the result would not load. The
+  guard picks the change up in seconds. The pop-up grants nothing itself: the dashboard still cannot write the policy.
 - Only the file on the host can add or change one. The dashboard's Game policy page lists them but cannot edit
   them, and saving the rest of the policy from the dashboard keeps them as they are.
 - A game whose module asks for more than the envelope grants (`runtime.secopts`, `runtime.networks`) shows as
