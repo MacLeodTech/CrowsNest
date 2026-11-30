@@ -1,6 +1,7 @@
 package managed
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -463,7 +464,7 @@ func (m *Manager) setupSteps(r Request, mf *modules.Manifest, rd *modules.Render
 		}
 		step := SetupStep{Title: "Allow it in policy.yaml", Detail: detail, Command: strings.TrimRight(string(b), "\n"), Done: &done}
 		if !fits {
-			step.Grants, step.Apply = exceptionGrants(ex), exceptionCommand(ex)
+			step.Grants, step.Apply = exceptionGrants(ex, cmp.Or(m.Platform.Network, modules.DefaultNetwork)), exceptionCommand(ex)
 		}
 		steps = append(steps, step)
 	}
@@ -498,10 +499,12 @@ func (m *Manager) setupSteps(r Request, mf *modules.Manifest, rd *modules.Render
 }
 
 // exceptionGrants says, in plain words, what an exception lets its one container do.
-func exceptionGrants(ex dockerguard.Exception) []string {
+func exceptionGrants(ex dockerguard.Exception, gamesNet string) []string {
 	g := []string{"Only a container named " + ex.Name + ", running " + ex.Image + ", gets any of this. Nothing else on the host does."}
 	for _, n := range slices.Sorted(maps.Keys(ex.Networks)) {
-		if ips := ex.Networks[n]; len(ips) > 0 {
+		if ips := ex.Networks[n]; len(ips) > 0 && n == gamesNet {
+			g = append(g, fmt.Sprintf("Take the fixed address %s on the games network.", strings.Join(ips, ", ")))
+		} else if len(ips) > 0 {
 			g = append(g, fmt.Sprintf("Join the Docker network %s with the fixed address %s. On a LAN (macvlan) network that address is a peer on your real network, outside the host's own firewall rules unless you add them.", n, strings.Join(ips, ", ")))
 		} else {
 			g = append(g, "Join the Docker network "+n+".")
