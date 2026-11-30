@@ -87,7 +87,7 @@ func runPolicy(args []string, out io.Writer) error {
 		return fmt.Errorf("the result would not load, so nothing was changed: %w", err)
 	}
 	// Written in place so the file keeps its owner and mode.
-	if err := os.WriteFile(file, []byte(next), 0o600); err != nil { // #nosec G306 -- only used if the file did not exist, which it does
+	if err := os.WriteFile(file, []byte(next), 0o600); err != nil { // #nosec G703 G306 -- the operator named this file on their own command line; it exists, so its mode is kept
 		return err
 	}
 	fmt.Fprintf(out, "Added an exception for %s to %s. The guard applies it within a few seconds.\n", name, file)
