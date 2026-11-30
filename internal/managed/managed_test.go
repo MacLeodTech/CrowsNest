@@ -883,7 +883,7 @@ func TestWindrosePreviewGivesHostSteps(t *testing.T) {
 	if !strings.Contains(all, "{{range .IPAM.Config}}{{.Subnet}} {{end}}") {
 		t.Errorf("a docker format string was mangled:\n%s", all)
 	}
-	if !strings.Contains(all, "iptables -I INPUT -s 10.0.1.16") || strings.Contains(all, "{lan_ipv4}") {
+	if !strings.Contains(all, "lan-firewall.sh 10.0.1.16") || strings.Contains(all, "{lan_ipv4}") {
 		t.Errorf("host steps not filled in:\n%s", all)
 	}
 	// once the policy has it, the first step reads as done

@@ -178,6 +178,10 @@ func (r *initRun) run(args []string) error {
 	if err != nil {
 		return err
 	}
+	fw, err := read("lan-firewall.sh")
+	if err != nil {
+		return err
+	}
 	config, err := read("config.yaml")
 	if err != nil {
 		return err
@@ -225,6 +229,8 @@ func (r *initRun) run(args []string) error {
 	r.file(filepath.Join(abs, ".env"), env, 0o600, ownerUID, ownerGID)
 	r.file(filepath.Join(cfgAbs, "config.yaml"), config, 0o644, cfgUID, cfgGID)
 	r.file(filepath.Join(cfgAbs, "policy", "policy.yaml"), policy, 0o644, cfgUID, cfgGID)
+	// Only for a game that joins the LAN (Windrose): `sudo bash lan-firewall.sh <its address>`, shown on the Games page.
+	r.file(filepath.Join(cfgAbs, "lan-firewall.sh"), fw, 0o755, cfgUID, cfgGID) // #nosec G302 -- a script the operator runs with bash
 	if allowedJSON != nil {
 		// What the Games page's switch writes: the guard then accepts each game's own ports, from its module.
 		r.file(filepath.Join(cfgAbs, "data", "managed", "allowed.json"), string(allowedJSON), 0o644, appUID, appUID)

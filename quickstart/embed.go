@@ -4,7 +4,7 @@ package quickstart
 
 import "embed"
 
-// Files holds the compose file, the panel's config, the policy and the .env template.
+// Files holds the compose file, the panel's config, the policy, the .env template and the host firewall helper for LAN (macvlan) games.
 //
-//go:embed compose.yaml config.yaml policy/policy.yaml .env.example
+//go:embed compose.yaml config.yaml policy/policy.yaml .env.example lan-firewall.sh
 var Files embed.FS

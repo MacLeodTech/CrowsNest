@@ -312,6 +312,10 @@ exceptions:
   `docker run --rm --user 0 -v /path/to/policy:/p ghcr.io/macleodtech/crowsnest:latest policy allow-exception --file /p/policy.yaml --name windrose --image … --network dockervlan=10.0.1.16 --secopt seccomp=unconfined`.
   It refuses a name that already has an exception and leaves the file as it was if the result would not load. The
   guard picks the change up in seconds. The pop-up grants nothing itself: the dashboard still cannot write the policy.
+- **Keeping a LAN container away from the host.** A macvlan game (Windrose) is a peer on your LAN. `crowsnest init`
+  writes `lan-firewall.sh` next to `config.yaml`: `sudo bash lan-firewall.sh 10.0.1.17` adds the iptables rules that
+  stop the container reaching this host, re-applies them at boot, and `--remove 10.0.1.17` takes them away. It does
+  not protect other LAN devices; filter the address on your router too.
 - Only the file on the host can add or change one. The dashboard's Game policy page lists them but cannot edit
   them, and saving the rest of the policy from the dashboard keeps them as they are.
 - A game whose module asks for more than the envelope grants (`runtime.secopts`, `runtime.networks`) shows as

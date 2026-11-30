@@ -216,7 +216,7 @@ func TestInitSplitsComposeFolderFromConfigFolder(t *testing.T) {
 			t.Errorf("%s should be in the compose folder: %v", p, err)
 		}
 	}
-	for _, p := range []string{"config.yaml", "policy/policy.yaml", "data/managed/allowed.json", "games"} {
+	for _, p := range []string{"config.yaml", "policy/policy.yaml", "data/managed/allowed.json", "games", "lan-firewall.sh"} {
 		if _, err := os.Stat(filepath.Join(cfgDir, p)); err != nil {
 			t.Errorf("%s should be in the config folder: %v", p, err)
 		}

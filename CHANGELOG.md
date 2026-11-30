@@ -6,6 +6,10 @@ Newest first within each part. Design detail for the modular-games rework is in
 
 ## First-run setup (2026-11-29)
 
+- **`lan-firewall.sh` for LAN (macvlan) games**: `crowsnest init` writes it next to `config.yaml`. `sudo bash
+  lan-firewall.sh <address>` adds the rules that keep a LAN game container away from the host, keeps them across
+  reboots with a systemd unit, is safe to run twice, and `--remove <address>` takes them away. Windrose's host steps
+  on the Games page show the command with your address filled in. Tested against a stand-in `iptables`.
 - **Windrose (and any game that needs a policy exception) no longer means hand-editing `policy.yaml`**: the form's
   **Review what this allows…** opens a pop-up that says in plain words what the container would be allowed to do (a
   LAN address, no syscall filter), and after you accept it shows one command, with your values filled in, for the
