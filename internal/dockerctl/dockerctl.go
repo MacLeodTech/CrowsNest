@@ -130,7 +130,7 @@ func (c *Client) Start(ctx context.Context, t Target) error {
 	if err != nil {
 		var ae *apiError
 		if asAPI(err, &ae) && ae.Status == http.StatusNotFound {
-			return fmt.Errorf("dockerctl: container %q does not exist: create it on the host, or add the game from the dashboard", t.ContainerName)
+			return fmt.Errorf("dockerctl: container %q does not exist: if it was deleted, open Games and press \"Download and recreate\" on the game's card; otherwise create it on the host, or add the game from the dashboard", t.ContainerName)
 		}
 		return err
 	}
