@@ -191,7 +191,7 @@ type fakeIdleTimer struct{ left time.Duration }
 
 func (f fakeIdleTimer) IdleRemaining(string) (time.Duration, bool) { return f.left, true }
 
-type fakeIdleWaiter struct{ fakeIdleTimer }
+type fakeIdleWaiter struct{}
 
 func (fakeIdleWaiter) IdleRemaining(string) (time.Duration, bool) { return 0, false }
 func (fakeIdleWaiter) Enabled() bool                              { return true }
