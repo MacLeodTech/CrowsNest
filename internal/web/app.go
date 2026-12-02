@@ -206,6 +206,12 @@ type IdleTimer interface {
 	IdleRemaining(id string) (time.Duration, bool)
 }
 
+// idleEnabler is implemented by an IdleTimer that can say whether idle
+// shutdown is switched on (*idleshutdown.Manager does).
+type idleEnabler interface {
+	Enabled() bool
+}
+
 // Routes registers the dashboard, login/logout, and game-control API on
 // mux.
 func (a *App) Routes(mux *http.ServeMux) {
@@ -394,6 +400,11 @@ type gameSummary struct {
 	// online, players aboard, or count unreadable).
 	IdleSecondsLeft *int `json:"idle_seconds_left"`
 
+	// IdleWaiting is true when idle shutdown is on and this online game could
+	// be auto-stopped, but there is no countdown because its player count
+	// can't be read yet. The card says so instead of showing nothing.
+	IdleWaiting bool `json:"idle_waiting"`
+
 	// StartError is the error from this game's most recent background
 	// start, if it failed; StartErrorAt is when (unix seconds), so the UI
 	// can tell a new failure from one it has already shown.
@@ -459,6 +470,9 @@ func (a *App) listGames(r *http.Request) []gameSummary {
 			if left, ok := a.IdleTimer.IdleRemaining(d.ID); ok {
 				secs := int(left.Seconds())
 				out[i].IdleSecondsLeft = &secs
+			} else if e, ok := a.IdleTimer.(idleEnabler); ok && e.Enabled() &&
+				out[i].AutoStop && out[i].PlayerCount == nil {
+				out[i].IdleWaiting = true
 			}
 		}
 		if a.Exclusivity != nil {

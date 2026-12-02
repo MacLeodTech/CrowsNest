@@ -4,6 +4,13 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
+## Idle-shutdown fix (2026-12-02)
+
+- **The card says why there is no idle countdown.** When idle shutdown is on and a game could be auto-stopped but its
+  player count can't be read, the card shows "Auto-stop: waiting for a player count" (new `idle_waiting` field on
+  `/api/games`; `idleshutdown.Manager.Enabled()` reports whether the feature is on). Tests cover the API field and
+  `Enabled`; the e2e UI tests pass.
+
 ## First-run setup (2026-11-29)
 
 - **`lan-firewall.sh` for LAN (macvlan) games**: `crowsnest init` writes it next to `config.yaml`. `sudo bash

@@ -27,8 +27,6 @@ dashboard (`Hub.Current`) fell back to a direct probe and showed "online". Fixed
 - [ ] **Verify on prod:** start Palworld, leave it empty, and confirm the card shows an idle countdown and the game
   stops at the grace period (one hour with no player seen, then 20 minutes). `crowsnest_game_up` in `/metrics` should
   read 1 while it runs. Also check night shutdown stops a game left running into 23:00-05:00.
-- [ ] **Show why there is no countdown.** When idle shutdown is on but the player count can't be read, the card shows
-  nothing; say "waiting for a player count" instead (touches the card template and JS, so run the e2e UI tests).
 - [ ] **Check Valheim and Windrose** observers on prod after the deploy; they went through the same reinstall path.
 
 ### Then: live checks on prod (one play session each)

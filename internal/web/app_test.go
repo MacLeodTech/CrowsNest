@@ -191,6 +191,38 @@ type fakeIdleTimer struct{ left time.Duration }
 
 func (f fakeIdleTimer) IdleRemaining(string) (time.Duration, bool) { return f.left, true }
 
+type fakeIdleWaiter struct{ fakeIdleTimer }
+
+func (fakeIdleWaiter) IdleRemaining(string) (time.Duration, bool) { return 0, false }
+func (fakeIdleWaiter) Enabled() bool                              { return true }
+
+func TestListGames_IdleWaitingWhenCountUnreadable(t *testing.T) {
+	docker := fakeDockerClient(t, up("windrose", "valheim", "palworld"))
+	mk := func(id string, p games.PlayerCounter) games.GameDef {
+		return games.GameDef{ID: id, DisplayName: id, ContainerName: id,
+			Status: &games.DockerStatusChecker{Docker: docker}, Players: p}
+	}
+	h := newHarnessFromDefs(t, docker, []games.GameDef{
+		mk("windrose", fakePlayerCounter{ok: false}),
+		mk("valheim", fakePlayerCounter{count: 2, ok: true}),
+		mk("palworld", games.UnknownPlayerCounter{}),
+	})
+	h.App.IdleTimer = fakeIdleWaiter{}
+	rec := httptest.NewRecorder()
+	h.mux().ServeHTTP(rec, h.req(http.MethodGet, "/api/games", nil))
+	var body []gameSummary
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	// Only the game that could be auto-stopped but can't be read yet waits.
+	want := map[string]bool{"windrose": true, "valheim": false, "palworld": false}
+	for _, g := range body {
+		if g.IdleWaiting != want[g.ID] {
+			t.Errorf("%s idle_waiting = %v, want %v", g.ID, g.IdleWaiting, want[g.ID])
+		}
+	}
+}
+
 func TestListGames_IdleCountdownOnlyWhenOnline(t *testing.T) {
 	for _, tc := range []struct {
 		running string

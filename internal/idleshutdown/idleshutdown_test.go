@@ -441,3 +441,18 @@ func TestTick_LogsOnceWhenTheHubHasNoReading(t *testing.T) {
 		t.Fatalf("logged %d times, want once:\n%s", n, buf.String())
 	}
 }
+
+func TestEnabledFollowsSettings(t *testing.T) {
+	m, _, _ := newTestManager(t, &fakeStatus{}, &fakePlayers{}, time.Minute)
+	on := true
+	m.Settings = func() (bool, time.Duration) { return on, time.Minute }
+	m.Tick(context.Background())
+	if !m.Enabled() {
+		t.Fatal("Enabled() = false after a tick with idle shutdown on")
+	}
+	on = false
+	m.Tick(context.Background())
+	if m.Enabled() {
+		t.Fatal("Enabled() = true after idle shutdown was switched off")
+	}
+}

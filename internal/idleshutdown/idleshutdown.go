@@ -112,6 +112,13 @@ func (m *Manager) IdleRemaining(id string) (time.Duration, bool) {
 	return max(0, m.graceFor(id, m.idleOf(id, m.idleFor))-m.now().Sub(last)), true
 }
 
+// Enabled reports whether idle shutdown was on as of the most recent check.
+func (m *Manager) Enabled() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.idleFor > 0
+}
+
 // idleOf is the idle timeout for id: its own override, else global.
 func (m *Manager) idleOf(id string, global time.Duration) time.Duration {
 	if m.GameIdle != nil {
@@ -184,6 +191,7 @@ func (m *Manager) Tick(ctx context.Context) {
 			clear(m.lastNonZero)
 			clear(m.empty)
 			clear(m.seenPlayers)
+			m.idleFor = 0
 			m.mu.Unlock()
 			return
 		}
