@@ -541,7 +541,7 @@ const TABS = {
 
 // Idle countdown: the server reports seconds left on each poll; between polls
 // a 1s ticker counts down locally. Hidden once players are aboard.
-function setIdleTimer(id, secsLeft) {
+function setIdleTimer(id, secsLeft, waiting) {
   const card = cardFor(id);
   if (!card) return;
   const hasPlayers = playersOf(card) > 0;
@@ -550,6 +550,8 @@ function setIdleTimer(id, secsLeft) {
   } else {
     card.dataset.idleDeadline = String(Date.now() + secsLeft * 1000);
   }
+  if (waiting && secsLeft == null) card.dataset.idleWaiting = "1";
+  else delete card.dataset.idleWaiting;
   renderIdleTimer(card);
 }
 
@@ -557,7 +559,9 @@ function renderIdleTimer(card) {
   const el = card.querySelector(".idle-timer");
   const deadline = parseInt(card.dataset.idleDeadline, 10);
   if (!deadline) {
-    el.hidden = true;
+    const waiting = card.dataset.idleWaiting === "1";
+    el.hidden = !waiting;
+    if (waiting) el.querySelector(".idle-text").textContent = "Auto-stop: waiting for a player count";
     return;
   }
   const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -655,7 +659,7 @@ function applyGames(games) {
     setCrashLooping(g.id, g.crash_looping);
     setPlayerCount(g.id, g.player_count);
     setJoinCodes(g.id, g.join_codes);
-    setIdleTimer(g.id, g.idle_seconds_left);
+    setIdleTimer(g.id, g.idle_seconds_left, g.idle_waiting);
     // Starts run in the background, so a failure arrives here rather than
     // as the Start button's HTTP response.
     if (g.start_error && shownStartErrors[g.id] !== g.start_error_at) {

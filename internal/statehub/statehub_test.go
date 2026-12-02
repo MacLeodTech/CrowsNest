@@ -310,3 +310,38 @@ func TestStopsOnCancel(t *testing.T) {
 		}
 	}
 }
+
+// A managed game is removed from the registry and added back when it is edited or repaired. An observer that wakes in
+// that gap ends; Reconcile must start a new one, or Get keeps a stale reading forever (idle and night shutdown, which
+// read Get, then never see the game online).
+func TestReconcileRestartsExitedObserver(t *testing.T) {
+	r := newRig(t)
+	tm := r.clk.next(t)
+	d, _ := r.reg.Get("g")
+	r.reg.Remove("g")
+	tm.c <- time.Time{} // the observer wakes, finds no game and ends
+	waitFor(t, func() bool {
+		r.hub.mu.Lock()
+		defer r.hub.mu.Unlock()
+		return r.hub.games["g"].exited
+	})
+	if err := r.reg.Add(d); err != nil {
+		t.Fatal(err)
+	}
+	r.st.set(games.StatusOnline)
+	r.hub.Reconcile()
+	r.clk.next(t)
+	if o, ok := r.hub.Get("g"); !ok || o.Status != games.StatusOnline {
+		t.Fatalf("Get after the game came back = %+v %v, want a fresh online reading", o, ok)
+	}
+}
+
+func waitFor(t *testing.T, cond func() bool) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(2 * time.Millisecond) {
+		if cond() {
+			return
+		}
+	}
+	t.Fatal("condition not reached")
+}

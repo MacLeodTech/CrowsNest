@@ -30,7 +30,7 @@ func TestStartStop(t *testing.T) {
 func TestStart_MissingContainerSaysWhatToDo(t *testing.T) {
 	c := dockertest.New(t).Client()
 	err := c.Start(context.Background(), dockerctl.Target{ContainerName: "ghost"})
-	if err == nil || !strings.Contains(err.Error(), "does not exist") || !strings.Contains(err.Error(), "dashboard") {
+	if err == nil || !strings.Contains(err.Error(), "does not exist") || !strings.Contains(err.Error(), "dashboard") || !strings.Contains(err.Error(), "Download and recreate") {
 		t.Fatalf("err = %v", err)
 	}
 }
