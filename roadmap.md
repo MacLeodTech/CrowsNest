@@ -16,18 +16,38 @@ Phases 0, 1, 3, 4, 5 and 6 of the modular-games rework are done (see `CHANGELOG.
 
 ### Now: finish the idle-shutdown fix (found 2026-12-01)
 
-Prod Palworld ran 1d 8h with no players because idle and night shutdown never saw it online. Cause: a managed game is
-removed from the registry and added back on edit/repair; a state-hub observer that woke in that gap ended and
-`Reconcile` never restarted it, so `Hub.Get` (idle loop, night loop, `/metrics`) kept a stale reading while the
-dashboard (`Hub.Current`) fell back to a direct probe and showed "online". Fixed and logged on branch
-`fix-idle-observer-restart` (regression tests included). Left:
+Prod Palworld ran 1d 8h with no players because idle and night shutdown never saw it online (a state-hub observer
+that ended while its game was out of the registry was never restarted). Fixed in v0.16.33 (PR #100, merged and
+released 2026-12-02) and running on prod. The card now also says "Auto-stop: waiting for a player count" when it
+can't read players. What the 2026-12-02 prod test showed: the countdown appeared (57 minutes), and the stale-reading
+warning fired when Docker became unreachable. The auto-stop itself is **not yet confirmed**: the host ran out of
+memory from about 08:57 (load average 246, kernel OOM kills at 08:57, 09:04 and 09:10; `rust-analyzer`, a `rust-lld`
+link and headless Chrome were among the victims), Docker timed out, and the owner stopped Palworld at 09:10, before
+the one-hour grace (due 09:17) ended. Left, to do in a quiet spot in the day (**no builds, rust-analyzer or e2e runs
+on the prod host while testing**; check `free -h` and swap first):
 
-- [ ] **Open the PR, merge, release, and deploy to prod** (needs the owner's go-ahead at each step). Restarting the
-  panel also clears the bad state until then.
-- [ ] **Verify on prod:** start Palworld, leave it empty, and confirm the card shows an idle countdown and the game
-  stops at the grace period (one hour with no player seen, then 20 minutes). `crowsnest_game_up` in `/metrics` should
-  read 1 while it runs. Also check night shutdown stops a game left running into 23:00-05:00.
-- [ ] **Check Valheim and Windrose** observers on prod after the deploy; they went through the same reinstall path.
+- [ ] **Re-run the Palworld idle test.** Start it through the panel (so the start backup runs), leave it empty and
+  check, in order:
+  1. the card shows an idle countdown from about 60:00 (or "waiting for a player count", which would mean the count
+     can't be read; tell me and check the logs);
+  2. `crowsnest_game_up{game="palworld"}` reads 1 in `/metrics`;
+  3. about one hour after the start the game stops by itself, the History page has an `auto_stop` entry ("idle: no
+     players for 1h0m0s") and a stop backup ran;
+  4. to see the shorter 20-minute grace, join and leave once before waiting.
+  Panel log lines to look for: `idleshutdown: stopping palworld after 1h0m0s with no players`. A line such as
+  `idleshutdown: no reading for palworld` or `the reading ... is ... old` means the observer is not feeding it.
+- [ ] **Check the Valheim and Windrose observers.** Start each once through the panel; the card should show a player
+  count (or the waiting note) and `crowsnest_game_up` should read 1. Neither has been started since the fix.
+- [ ] **Night shutdown.** Leave an empty game running past 23:00; it should stop between 23:00 and 05:00 with a
+  `night shutdown` notice and history entry.
+- [ ] **Stop save timeout.** On the 09:10 stop, Palworld's pre-stop save call timed out
+  (`exclusivity: prepare stop of palworld: ... context deadline exceeded`) while the host was starved, and the panel
+  stopped anyway. Not a bug on its own, but check on a healthy stop that the save succeeds and the stop backup holds
+  the latest world.
+- [ ] **Host memory pressure (found 2026-12-02).** Palworld is capped at 10 GB on a 15 GB host that also runs dev
+  tools, the runners and other stacks; one memory spike froze the host and Docker. Decide on a guard: memory limits or
+  a lower priority for the dev user slice, fewer concurrent builds, or a bigger swap/RAM plan. Check `journalctl -k |
+  grep -i oom` for the trigger when it happens again.
 
 ### Then: live checks on prod (one play session each)
 
