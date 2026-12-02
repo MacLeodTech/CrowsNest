@@ -1,7 +1,10 @@
 package idleshutdown
 
 import (
+	"bytes"
 	"context"
+	"log"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -418,5 +421,23 @@ func TestGameIdleOverridesGlobal(t *testing.T) {
 	*clock = clock.Add(2 * time.Minute)
 	if left, _ := m.IdleRemaining("windrose"); left != 3*time.Minute {
 		t.Fatalf("remaining = %v, want 3m", left)
+	}
+}
+
+// A game the hub has no reading for looks the same as one that is not online; that must be said in the log, once,
+// or a hub that lost its observer leaves a running game un-stopped with no trace.
+func TestTick_LogsOnceWhenTheHubHasNoReading(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+
+	status := &fakeStatus{status: games.StatusOnline}
+	m, _, _ := newTestManager(t, status, &fakePlayers{ok: true}, 15*time.Minute)
+	m.Hub = statehub.New(m.registry) // never run: Get has nothing
+	for range 3 {
+		m.Tick(context.Background())
+	}
+	if n := strings.Count(buf.String(), "no reading for windrose"); n != 1 {
+		t.Fatalf("logged %d times, want once:\n%s", n, buf.String())
 	}
 }

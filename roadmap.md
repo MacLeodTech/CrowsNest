@@ -14,7 +14,24 @@ Phases 0, 1, 3, 4, 5 and 6 of the modular-games rework are done (see `CHANGELOG.
 
 ## Priority order (updated 2026-11-18)
 
-### Now: live checks on prod (one play session each)
+### Now: finish the idle-shutdown fix (found 2026-12-01)
+
+Prod Palworld ran 1d 8h with no players because idle and night shutdown never saw it online. Cause: a managed game is
+removed from the registry and added back on edit/repair; a state-hub observer that woke in that gap ended and
+`Reconcile` never restarted it, so `Hub.Get` (idle loop, night loop, `/metrics`) kept a stale reading while the
+dashboard (`Hub.Current`) fell back to a direct probe and showed "online". Fixed and logged on branch
+`fix-idle-observer-restart` (regression tests included). Left:
+
+- [ ] **Open the PR, merge, release, and deploy to prod** (needs the owner's go-ahead at each step). Restarting the
+  panel also clears the bad state until then.
+- [ ] **Verify on prod:** start Palworld, leave it empty, and confirm the card shows an idle countdown and the game
+  stops at the grace period (one hour with no player seen, then 20 minutes). `crowsnest_game_up` in `/metrics` should
+  read 1 while it runs. Also check night shutdown stops a game left running into 23:00-05:00.
+- [ ] **Show why there is no countdown.** When idle shutdown is on but the player count can't be read, the card shows
+  nothing; say "waiting for a player count" instead (touches the card template and JS, so run the e2e UI tests).
+- [ ] **Check Valheim and Windrose** observers on prod after the deploy; they went through the same reinstall path.
+
+### Then: live checks on prod (one play session each)
 
 Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11-18 (see `CHANGELOG.md`). Left:
 

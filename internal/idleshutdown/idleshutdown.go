@@ -93,6 +93,8 @@ type Manager struct {
 	empty map[string]bool
 	// seenPlayers marks games that have had a player since coming online.
 	seenPlayers map[string]bool
+	// blind marks games whose reading is currently missing or stale, so that is logged once per streak.
+	blind map[string]bool
 	// idleFor is the grace period applied on the most recent tick.
 	idleFor time.Duration
 }
@@ -141,6 +143,7 @@ func New(registry *games.Registry, stopper Stopper, idleDuration, checkInterval 
 		lastNonZero:   make(map[string]time.Time),
 		empty:         make(map[string]bool),
 		seenPlayers:   make(map[string]bool),
+		blind:         make(map[string]bool),
 		StartupGrace:  DefaultStartupGrace,
 		idleFor:       idleDuration,
 	}
@@ -222,11 +225,37 @@ func (m *Manager) read(ctx context.Context, d games.GameDef) (statehub.Observati
 	return statehub.Probe(ctx, d), true
 }
 
+// staleReading is how old a hub reading may be before idle shutdown says so: the observer reads at least every
+// 30 seconds, so a reading this old means it has stopped.
+const staleReading = 2 * time.Minute
+
+// noteBlind logs, once per streak, that the hub has no reading for a registered game or one that has stopped
+// updating. Either way idle shutdown can't see the game, which otherwise looks the same as "not online".
+func (m *Manager) noteBlind(id string, seen bool, at time.Time) {
+	if m.Hub == nil {
+		return
+	}
+	blind := !seen || time.Since(at) > staleReading
+	m.mu.Lock()
+	was := m.blind[id]
+	m.blind[id] = blind
+	m.mu.Unlock()
+	switch {
+	case blind && !was && !seen:
+		log.Printf("idleshutdown: no reading for %s from the state hub; it will not be auto-stopped until there is one", id)
+	case blind && !was:
+		log.Printf("idleshutdown: the reading for %s is %s old; its observer may have stopped, so it will not be auto-stopped", id, time.Since(at).Round(time.Second))
+	case !blind && was:
+		log.Printf("idleshutdown: readings for %s are back", id)
+	}
+}
+
 func (m *Manager) checkGame(ctx context.Context, d games.GameDef, idleDuration time.Duration) {
 	if d.Status == nil {
 		return
 	}
 	o, seen := m.read(ctx, d)
+	m.noteBlind(d.ID, seen, o.At)
 	if !seen || o.Status != games.StatusOnline {
 		// Not confirmedly online: drop any tracked grace period so the next
 		// time this game comes online it starts a fresh one, rather than

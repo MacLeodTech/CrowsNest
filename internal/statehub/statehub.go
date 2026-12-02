@@ -10,6 +10,7 @@ package statehub
 
 import (
 	"context"
+	"log"
 	"slices"
 	"sync"
 	"time"
@@ -160,8 +161,8 @@ func (h *Hub) Run(ctx context.Context) {
 	}
 }
 
-// Reconcile starts observers for newly registered games and stops those of
-// removed ones (their observations are dropped). Run calls it on its own;
+// Reconcile starts observers for newly registered games (and restarts any that ended while the game was
+// out of the registry) and stops those of removed ones (their observations are dropped). Run calls it on its own;
 // it is exported for tests.
 func (h *Hub) Reconcile() {
 	defs := h.registry.All()
@@ -174,8 +175,15 @@ func (h *Hub) Reconcile() {
 	changed := false
 	for _, d := range defs {
 		seen[d.ID] = true
-		if _, ok := h.games[d.ID]; ok {
-			continue
+		if e, ok := h.games[d.ID]; ok {
+			if !e.exited {
+				continue
+			}
+			// The observer ended because the game was briefly out of the registry (a managed game is removed and
+			// added back when it is edited or repaired). Its reading is stale, so replace it.
+			log.Printf("statehub: restarting the observer for %s (it had ended while the game was out of the registry)", d.ID)
+			e.cancel()
+			changed = true
 		}
 		ctx, cancel := context.WithCancel(h.ctx)
 		e := &entry{updated: make(chan struct{}), poke: make(chan struct{}, 1), cancel: cancel}
