@@ -108,7 +108,7 @@ options:
   - {key: lan_network, label: "LAN (macvlan) network the server joins", default: dockervlan}
   - {key: lan_ipv4, label: "Fixed LAN address (also the address players' relay sees)"}
   - {key: games_ipv4, label: "Fixed address on the games network (the Windrose+ dashboard binds to it)"}
-  - {key: windrose_plus, label: "Windrose+ mod (true/false)", default: "false"}
+  - {key: windrose_plus, label: "Windrose+ mod", default: "false"}
   - {key: rcon_password, label: "Windrose+ RCON password", secret: true}
   - {key: http_api_url, label: "Windrose+ dashboard URL (rich info panel; optional)"}
   - {key: rcon_password_env, label: "Env var holding the Windrose+ RCON password"}

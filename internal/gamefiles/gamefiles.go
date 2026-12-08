@@ -42,6 +42,10 @@ type Spec struct {
 	Redact []string `yaml:"redact" json:"-"`
 	// Docs is an https link to documentation about this file, shown beside it in the Files tab.
 	Docs string `yaml:"docs" json:"docs,omitempty"`
+	// Requires is "option=value": an option of the game that must have that value for an edit to this file to last
+	// (Palworld rewrites its settings file from the form on every start unless manual_settings=true). The Files tab
+	// reads the game's options and, when they differ, offers to set the option and recreate the game.
+	Requires string `yaml:"requires" json:"requires,omitempty"`
 }
 
 const (
@@ -52,6 +56,8 @@ const (
 )
 
 var idRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+var requiresRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}=[A-Za-z0-9_.-]{1,64}$`)
 
 // Normalize fills defaults and validates every spec of one module (or game). It returns the list to use.
 func Normalize(specs []Spec) ([]Spec, error) {
@@ -79,6 +85,9 @@ func Normalize(specs []Spec) ([]Spec, error) {
 		}
 		if s.Restart == "" {
 			s.Restart = "required"
+		}
+		if s.Requires != "" && !requiresRe.MatchString(s.Requires) {
+			return nil, fmt.Errorf("files[%s]: requires %q must look like option=value", s.ID, s.Requires)
 		}
 		if err := checkDocs(s.Docs); err != nil {
 			return nil, fmt.Errorf("files[%s]: docs: %w", s.ID, err)

@@ -393,7 +393,8 @@ async function fetchStats(id) {
     return; // transient network hiccup; next poll retries
   }
   if (!res.ok) return;
-  const d = await res.json();
+  let d;
+  try { d = await res.json(); } catch (err) { return; }
   if (openTab[id] !== "stats" || isOffline(card)) return; // closed or stopped meanwhile
 
   if (d.cpu != null) {
@@ -458,7 +459,8 @@ async function fetchInfo(id) {
     return; // transient network hiccup; next poll retries
   }
   if (!res.ok) return;
-  const data = await res.json();
+  let data;
+  try { data = await res.json(); } catch (err) { return; }
   if (openTab[id] !== "info") return;
 
   const emptyEl = card.querySelector(".info-empty");
@@ -791,6 +793,8 @@ async function withBusy(btn, fn) {
   btn.disabled = true;
   try {
     await fn();
+  } catch (err) {
+    toast("Could not reach the server. Check the connection and try again.", "error");
   } finally {
     btn.classList.remove("busy");
     // Re-derive which buttons should be enabled. With the live stream open its next event carries the new state;
@@ -932,6 +936,8 @@ window.addEventListener("beforeunload", () => {
     } catch (err) {
       return;
     }
+    data.events = data.events || [];
+    data.playtime = data.playtime || [];
     list.replaceChildren();
     if (data.events.length === 0) {
       const li = document.createElement("li");
@@ -1083,7 +1089,7 @@ window.addEventListener("beforeunload", () => {
       items.push(item("memory", `${gb(used)} / ${gb(h.mem_total)} GB`, used / h.mem_total > 0.92));
     }
     if (h.load1 > 0) items.push(item("load", h.load1.toFixed(2), false));
-    h.disks.forEach((d) => {
+    (h.disks || []).forEach((d) => {
       if (d.total === 0) return;
       items.push(item(`disk ${d.path}`, `${gb(d.free)} GB free`, d.free / d.total < 0.1));
     });
@@ -1626,6 +1632,7 @@ async function loadFiles(id) {
   const card = cardFor(id);
   const pick = card.querySelector(".files-pick");
   card.querySelector(".files-editor").hidden = true;
+  card.querySelector(".files-needs").hidden = true;
   filesDocs(card, null);
   pick.replaceChildren();
   let data;
@@ -1656,13 +1663,49 @@ async function loadFiles(id) {
   if (data.files.length === 1) pick.querySelector("button").click();
 }
 
+const openingFile = {}; // game id -> file id being opened; an older answer is dropped
+// filesNeeds checks a file's "requires" (option=value) against the game's saved options. When they differ, an edit
+// would be thrown away on the next start, so the Files tab says so and offers to set the option and recreate the game.
+async function filesNeeds(id, card, f) {
+  const box = card.querySelector(".files-needs");
+  box.hidden = true;
+  if (!f.requires) return;
+  const [key, want] = f.requires.split("=");
+  let g;
+  try {
+    const res = await callAPI("/api/managed/games");
+    if (!res.ok) return;
+    g = (await res.json()).find((x) => x.id === id);
+  } catch (err) { return; }
+  if (!g || (g.options || {})[key] === want) return;
+  card.querySelector(".files-needs-text").textContent =
+    "Edits to this file are lost: the game rewrites it from its settings form every time it starts. Turn on hand editing for them to last.";
+  const btn = card.querySelector(".files-needs-btn");
+  btn.textContent = "Turn on and recreate";
+  btn.disabled = false;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const req = { id: g.id, module: g.module, display_name: g.display_name || "", connect_address: g.connect_address || "",
+        options: { ...(g.options || {}), [key]: want }, secrets: {} };
+      const res = await callAPI(`/api/managed/games/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(req) });
+      if (!(await checkOK(res, "Recreate"))) { btn.disabled = false; return; }
+      toast("Recreating the game with hand editing on. Reload the file when it is back.", "info");
+      box.hidden = true;
+    } catch (err) { btn.disabled = false; toast("Could not reach the server. Check the connection and try again.", "error"); }
+  };
+  box.hidden = false;
+}
+
 async function openFile(id, f) {
+  openingFile[id] = f.id;
   const card = cardFor(id);
   const editor = card.querySelector(".files-editor");
   const text = card.querySelector(".files-text");
   const st = filesState[id];
   editor.hidden = true;
   filesDocs(card, f);
+  filesNeeds(id, card, f);
   filesNote(card, "Loading…");
   let data;
   try {
@@ -1670,6 +1713,7 @@ async function openFile(id, f) {
     if (!res.ok) { filesNote(card, await errorText(res)); return; }
     data = await res.json();
   } catch (err) { filesNote(card, "Could not read the file."); return; }
+  if (openingFile[id] !== f.id) return; // another file was picked while this one loaded
   // A textarea turns CRLF into LF, so a file the game wrote with CRLF (Windrose's) is edited as LF and written back
   // with CRLF; otherwise every line would count as changed and a save would change the file's line endings.
   st.crlf = usesCRLF(data.content);

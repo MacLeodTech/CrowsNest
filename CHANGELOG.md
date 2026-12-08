@@ -4,6 +4,21 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
+## Games form and Files tab fixes (2026-12-07)
+
+- **Editing a game no longer reads as adding one.** The live preview validated an edit as a new game, so the game's own
+  id came back "already enabled" and Save stayed disabled (`Request.Editing`; Enable and Update ignore it). Edit mode
+  now ends after a saved edit, a copy left open no longer turns the next edit into `copy_from`, a network error on
+  Save re-enables the button, and "Try again" after a failed edit reopens that game's settings. Regression test:
+  `TestPreviewOfAnEnabledGameWhileEditing`.
+- **True/false options are tick boxes** (Palworld hand editing, Windrose+, Valheim server_public).
+- **A file can say what an edit needs to last** (`requires: "option=value"` in a module's `files:`). Palworld's settings
+  file requires `manual_settings=true`; when it is off the Files tab says edits are lost on the next start and
+  offers "Turn on and recreate". Palworld's hints state the game's limits for bases per guild (10) and pals per base (50).
+- **Web UI audit:** `/settings#backups` opened empty; Start/Stop/Backup said nothing when the connection dropped (a global
+  handler now covers requests with no handling of their own); a slow answer for one file could overwrite a newer one in
+  the Files editor; null `disks`/`events`/`playtime`, non-JSON stats and a bad OIDC issuer URL no longer throw.
+
 ## Idle-shutdown fix (2026-12-02)
 
 - **The card says why there is no idle countdown.** When idle shutdown is on and a game could be auto-stopped but its
