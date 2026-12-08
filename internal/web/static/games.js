@@ -405,6 +405,19 @@ function buildForm(values = {}) {
       root.append(label);
       return;
     }
+    if (o.key === "extra_env") {
+      // One NAME=value per line, not a one-line text box.
+      const ta = document.createElement("textarea");
+      ta.name = "opt:extra_env";
+      ta.rows = 4;
+      ta.spellcheck = false;
+      ta.autocomplete = "off";
+      ta.placeholder = "BASE_CAMP_WORKER_MAX_NUM=18\nBASE_CAMP_MAX_NUM_IN_GUILD=10";
+      ta.value = values.extra_env !== undefined ? values.extra_env : "";
+      label.append(ta);
+      root.append(label);
+      return;
+    }
     input.type = o.secret ? "password" : "text";
     input.autocomplete = "off";
     input.spellcheck = false;
@@ -429,11 +442,12 @@ function buildForm(values = {}) {
     ["data_dir", "Data folder name", "automatic (one folder per game)"],
     ["ports", "Published ports (host:container/proto, comma-separated)", "automatic (the game's defaults)"],
     ["ram", "Memory the game needs (for example 6g)", "automatic (the module's figure, then the measured peak)"],
+    ["extra_env", "Extra environment variables, one NAME=value per line (not for secrets; the game must be restarted)", ""],
   ].forEach(([key, label, hint]) => {
     if (have.has(key)) return;
     addTo($("options-more"), { key, label, auto: true });
     const f = form.elements["opt:" + key];
-    if (f) f.placeholder = hint;
+    if (f && hint) f.placeholder = hint;
   });
   const first = firstPort(m);
   $("port-field").hidden = !first; // a game on its own LAN address (Windrose) publishes no host port
@@ -518,7 +532,7 @@ function collect() {
   if (m.needs_image && form.elements.image.value.trim()) req.options.image = form.elements.image.value.trim();
   const tag = chosenTag(m);
   if (tag) req.options.tag = tag;
-  [...(m.options || []), { key: "data_dir" }, { key: "ports" }, { key: "ram" }].forEach((o) => {
+  [...(m.options || []), { key: "data_dir" }, { key: "ports" }, { key: "ram" }, { key: "extra_env" }].forEach((o) => {
     const f = form.elements["opt:" + o.key];
     if (!f) return;
     if (f.type === "checkbox") { req.options[o.key] = f.checked ? "true" : "false"; return; }
