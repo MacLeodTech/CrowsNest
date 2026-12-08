@@ -64,6 +64,7 @@ files:
     docs: https://docs.palworldgame.com/settings-and-operation/configuration
     restart: "Restart to apply it. It lasts only while 'Edit the settings file by hand' is true (turn that on after the first start); otherwise the image rewrites it from the form on every start."
     stop_first: true
+    requires: "manual_settings=true"   # otherwise the image rewrites the file from the form on every start
     redact: ['AdminPassword="([^"]*)"', 'ServerPassword="([^"]*)"']
 
 options:

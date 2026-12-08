@@ -727,6 +727,7 @@ fieldset.field legend { padding: 0; margin-bottom: 0.3rem; }
 .files-row .files-reset[hidden] { display: none; }
 .files-row.bool { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .files-row.bool .files-rowtext { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.files-needs { margin: 0 0 0.6rem; padding: 0.6rem 0.75rem; font-size: 0.85rem; border: 1px solid var(--border-strong); border-left: 3px solid var(--amber, #d9a441); border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .files-docs { margin: 0 0 0.6rem; font: 0.75rem var(--mono); display: flex; align-items: center; gap: 0.4rem; }
 .files-docs .icon { width: 0.95rem; height: 0.95rem; color: var(--cyan); flex: none; }
 .files-docs a { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.18em; overflow-wrap: anywhere; }

@@ -1632,6 +1632,7 @@ async function loadFiles(id) {
   const card = cardFor(id);
   const pick = card.querySelector(".files-pick");
   card.querySelector(".files-editor").hidden = true;
+  card.querySelector(".files-needs").hidden = true;
   filesDocs(card, null);
   pick.replaceChildren();
   let data;
@@ -1663,6 +1664,39 @@ async function loadFiles(id) {
 }
 
 const openingFile = {}; // game id -> file id being opened; an older answer is dropped
+// filesNeeds checks a file's "requires" (option=value) against the game's saved options. When they differ, an edit
+// would be thrown away on the next start, so the Files tab says so and offers to set the option and recreate the game.
+async function filesNeeds(id, card, f) {
+  const box = card.querySelector(".files-needs");
+  box.hidden = true;
+  if (!f.requires) return;
+  const [key, want] = f.requires.split("=");
+  let g;
+  try {
+    const res = await callAPI("/api/managed/games");
+    if (!res.ok) return;
+    g = (await res.json()).find((x) => x.id === id);
+  } catch (err) { return; }
+  if (!g || (g.options || {})[key] === want) return;
+  card.querySelector(".files-needs-text").textContent =
+    "Edits to this file are lost: the game rewrites it from its settings form every time it starts. Turn on hand editing for them to last.";
+  const btn = card.querySelector(".files-needs-btn");
+  btn.textContent = "Turn on and recreate";
+  btn.disabled = false;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const req = { id: g.id, module: g.module, display_name: g.display_name || "", connect_address: g.connect_address || "",
+        options: { ...(g.options || {}), [key]: want }, secrets: {} };
+      const res = await callAPI(`/api/managed/games/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(req) });
+      if (!(await checkOK(res, "Recreate"))) { btn.disabled = false; return; }
+      toast("Recreating the game with hand editing on. Reload the file when it is back.", "info");
+      box.hidden = true;
+    } catch (err) { btn.disabled = false; toast("Could not reach the server. Check the connection and try again.", "error"); }
+  };
+  box.hidden = false;
+}
+
 async function openFile(id, f) {
   openingFile[id] = f.id;
   const card = cardFor(id);
@@ -1671,6 +1705,7 @@ async function openFile(id, f) {
   const st = filesState[id];
   editor.hidden = true;
   filesDocs(card, f);
+  filesNeeds(id, card, f);
   filesNote(card, "Loading…");
   let data;
   try {
