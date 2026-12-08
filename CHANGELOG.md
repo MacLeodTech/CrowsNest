@@ -4,6 +4,13 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
+## Extra environment variables per game (unreleased)
+
+- **A game can take extra environment variables from the Games form** (reserved option `extra_env`, *More settings*):
+  one `NAME=value` per line, e.g. Palworld's `BASE_CAMP_WORKER_MAX_NUM=18`, without turning on hand-editing of the
+  settings file. Names the module sets, `PATH`, `LD_*`, `DOCKER_*`, `CROWSNEST_*`, `GUARD_*` are refused, values are
+  literal. Tests: `TestExtraEnvReachesTheContainer`, `TestExtraEnvRefusals`, `TestExtraEnvOption`.
+
 ## Games form and Files tab fixes (2026-12-07)
 
 - **Editing a game no longer reads as adding one.** The live preview validated an edit as a new game, so the game's own

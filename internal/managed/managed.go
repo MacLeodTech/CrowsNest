@@ -203,7 +203,7 @@ const (
 var (
 	idRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
 	tagRe   = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
-	reserve = map[string]bool{"image": true, "tag": true, "ports": true, "data_dir": true, "ram": true}
+	reserve = map[string]bool{"image": true, "tag": true, "ports": true, "data_dir": true, "ram": true, modules.ExtraEnvOption: true}
 )
 
 // backupFor is the module's backup block for game id. With a shared backups

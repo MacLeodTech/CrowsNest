@@ -60,6 +60,7 @@ depth yet: `exclusivity`, `rcon`, `probes`, `backup/offsite`, `passkey`, `mfa`, 
 | Upstream image changes | `pin_digests: true` makes a managed create name its image by digest | Off by default; `doctor` warns |
 | Bad archive restored | The restore runs in a one-shot container with no network and only that game's folders | A bad archive can corrupt that game's own data |
 | Path tricks in the file editor | Files are chosen by id; paths come from the module and are validated; edits run inside the game's container | |
+| A game's extra environment (`extra_env`) used to change how its process loads code | An admin-only option checked on save and again when the container is rendered: `NAME=value` lines only, names the module sets are refused, as are `PATH`, `LD_*`, `DOCKER_*`, `CROWSNEST_*` and `GUARD_*`; values are literal, so `${...}` cannot read the panel's environment. The guard's checks on the create body are unchanged | An admin can still set any other variable of that one game's own container, so it is not a place for secrets (stored with the game's options) |
 | Request smuggling at the guard | Strict parser: no chunked bodies, no `%`, `;` or `#` in paths, no repeated query keys | |
 
 ### Repudiation

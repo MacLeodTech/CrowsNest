@@ -1671,3 +1671,32 @@ func TestPreviewOfAnEnabledGameWhileEditing(t *testing.T) {
 		t.Fatalf("editing preview: %+v %v", p, err)
 	}
 }
+
+// A game's extra environment (the reserved extra_env option) is checked when the game is saved and ends up in the
+// container; names the module sets, or that change how a process loads code, are refused.
+func TestExtraEnvOption(t *testing.T) {
+	m, _ := newManager(t)
+	base := func(extra string) Request {
+		return Request{ID: "minecraft", Module: "minecraft", Options: map[string]string{"eula": "TRUE", "extra_env": extra}, Secrets: map[string]string{"rcon_password": "x"}}
+	}
+	g, mf, err := m.validate(base("MAX_BUILD_HEIGHT=256\nSPAWN_PROTECTION=0"), false)
+	if err != nil {
+		t.Fatalf("a good extra_env was refused: %v", err)
+	}
+	rd, err := m.renderAndFit(g, mf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec, err := rd.Spec(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(spec.Env, "MAX_BUILD_HEIGHT=256") || !slices.Contains(spec.Env, "SPAWN_PROTECTION=0") {
+		t.Errorf("container env lacks the extra variables: %v", spec.Env)
+	}
+	for _, bad := range []string{"EULA=FALSE", "LD_PRELOAD=/x.so", "CROWSNEST_X=1", "not a pair", "A=b\nA=c"} {
+		if _, _, err := m.validate(base(bad), false); err == nil {
+			t.Errorf("extra_env %q was accepted", bad)
+		}
+	}
+}
