@@ -393,7 +393,8 @@ async function fetchStats(id) {
     return; // transient network hiccup; next poll retries
   }
   if (!res.ok) return;
-  const d = await res.json();
+  let d;
+  try { d = await res.json(); } catch (err) { return; }
   if (openTab[id] !== "stats" || isOffline(card)) return; // closed or stopped meanwhile
 
   if (d.cpu != null) {
@@ -458,7 +459,8 @@ async function fetchInfo(id) {
     return; // transient network hiccup; next poll retries
   }
   if (!res.ok) return;
-  const data = await res.json();
+  let data;
+  try { data = await res.json(); } catch (err) { return; }
   if (openTab[id] !== "info") return;
 
   const emptyEl = card.querySelector(".info-empty");
@@ -791,6 +793,8 @@ async function withBusy(btn, fn) {
   btn.disabled = true;
   try {
     await fn();
+  } catch (err) {
+    toast("Could not reach the server. Check the connection and try again.", "error");
   } finally {
     btn.classList.remove("busy");
     // Re-derive which buttons should be enabled. With the live stream open its next event carries the new state;
@@ -932,6 +936,8 @@ window.addEventListener("beforeunload", () => {
     } catch (err) {
       return;
     }
+    data.events = data.events || [];
+    data.playtime = data.playtime || [];
     list.replaceChildren();
     if (data.events.length === 0) {
       const li = document.createElement("li");
@@ -1083,7 +1089,7 @@ window.addEventListener("beforeunload", () => {
       items.push(item("memory", `${gb(used)} / ${gb(h.mem_total)} GB`, used / h.mem_total > 0.92));
     }
     if (h.load1 > 0) items.push(item("load", h.load1.toFixed(2), false));
-    h.disks.forEach((d) => {
+    (h.disks || []).forEach((d) => {
       if (d.total === 0) return;
       items.push(item(`disk ${d.path}`, `${gb(d.free)} GB free`, d.free / d.total < 0.1));
     });
@@ -1656,7 +1662,9 @@ async function loadFiles(id) {
   if (data.files.length === 1) pick.querySelector("button").click();
 }
 
+const openingFile = {}; // game id -> file id being opened; an older answer is dropped
 async function openFile(id, f) {
+  openingFile[id] = f.id;
   const card = cardFor(id);
   const editor = card.querySelector(".files-editor");
   const text = card.querySelector(".files-text");
@@ -1670,6 +1678,7 @@ async function openFile(id, f) {
     if (!res.ok) { filesNote(card, await errorText(res)); return; }
     data = await res.json();
   } catch (err) { filesNote(card, "Could not read the file."); return; }
+  if (openingFile[id] !== f.id) return; // another file was picked while this one loaded
   // A textarea turns CRLF into LF, so a file the game wrote with CRLF (Windrose's) is edited as LF and written back
   // with CRLF; otherwise every line would count as changed and a save would change the file's line endings.
   st.crlf = usesCRLF(data.content);

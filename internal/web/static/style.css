@@ -590,6 +590,8 @@ h1, h2, h3, p { margin: 0; }
 .field { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.8rem; font-size: 0.88rem; }
 .field input, .field select { padding: 0.55rem 0.7rem; font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; }
 .field small { color: var(--muted); font-size: 0.78rem; }
+.field.field-check { flex-direction: row; align-items: center; gap: 0.5rem; }
+.field.field-check input { width: 1.05rem; height: 1.05rem; padding: 0; accent-color: var(--accent, currentColor); }
 .optional { color: var(--muted); font: 0.7rem var(--mono); margin-left: 0.4rem; }
 .more { margin-top: 1rem; }
 .more summary, .tech summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }

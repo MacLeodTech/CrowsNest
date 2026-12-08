@@ -370,6 +370,9 @@ function choose(id) {
 }
 
 // ---------- form ----------
+// A module option whose default is true or false is a switch: shown as a tick box.
+const isBool = (o) => !o.secret && !o.auto && /^(true|false)$/i.test(String(o.default || ""));
+
 function buildForm(values = {}) {
   const m = moduleById(selected);
   $("image-field").hidden = !(m && m.needs_image);
@@ -392,6 +395,16 @@ function buildForm(values = {}) {
     label.append(document.createTextNode(o.label || o.key));
     const input = document.createElement("input");
     input.name = "opt:" + o.key;
+    if (isBool(o)) {
+      // A true/false option is a tick box, not a text field. collect() reads input.checked back as "true"/"false".
+      label.className = "field field-check";
+      input.type = "checkbox";
+      const cur = values[o.key] !== undefined ? values[o.key] : o.default;
+      input.checked = String(cur).toLowerCase() === "true";
+      label.replaceChildren(input, document.createTextNode(" " + (o.label || o.key)));
+      root.append(label);
+      return;
+    }
     input.type = o.secret ? "password" : "text";
     input.autocomplete = "off";
     input.spellcheck = false;
@@ -508,6 +521,7 @@ function collect() {
   [...(m.options || []), { key: "data_dir" }, { key: "ports" }, { key: "ram" }].forEach((o) => {
     const f = form.elements["opt:" + o.key];
     if (!f) return;
+    if (f.type === "checkbox") { req.options[o.key] = f.checked ? "true" : "false"; return; }
     const v = f.value.trim();
     if (o.secret) { if (v) req.secrets[o.key] = v; } else if (v !== "") req.options[o.key] = v;
   });
@@ -552,6 +566,7 @@ async function runPreview() {
   showError("");
   const seq = ++previewSeq;
   const req = collect();
+  if (editing) req.editing = true; // an existing id is not "already enabled" when it is being edited
   const res = await callAPI("/api/managed/preview", { method: "POST", body: JSON.stringify(req) });
   if (seq !== previewSeq) return; // a newer keystroke superseded this one
   dl.replaceChildren();
@@ -640,17 +655,27 @@ form.addEventListener("submit", async (e) => {
   showError("");
   const req = collect();
   $("enable").disabled = true;
-  const res = editing
-    ? await callAPI(`/api/managed/games/${editing}`, { method: "PUT", body: JSON.stringify(req) })
-    : await callAPI("/api/managed/games", { method: "POST", body: JSON.stringify(req) });
+  let res;
+  try {
+    res = editing
+      ? await callAPI(`/api/managed/games/${encodeURIComponent(editing)}`, { method: "PUT", body: JSON.stringify(req) })
+      : await callAPI("/api/managed/games", { method: "POST", body: JSON.stringify(req) });
+  } catch (err) {
+    // Network drop: without this the Save button stays disabled until the page is reloaded.
+    showError("Could not reach the server. Check the connection and try again.");
+    $("enable").disabled = false;
+    return;
+  }
   if (!res.ok) { showError(await errorText(res)); $("enable").disabled = false; return; }
+  const wasEditing = !!editing;
   if (copying) leaveCopy();
-  if (!editing) {
+  if (!wasEditing) {
     generated = madeUpLine((await res.json().catch(() => ({}))).generated);
   }
   installId = req.id;
   seenInstalling[req.id] = true;
-  showProgress(editing ? "Applying your changes…" : `Setting up ${req.display_name || req.id}…`);
+  showProgress(wasEditing ? "Applying your changes…" : `Setting up ${req.display_name || req.id}…`);
+  if (wasEditing) leaveEdit();
   await loadGames();
 });
 
@@ -688,18 +713,24 @@ function updateProgress() {
     $("progress-error").textContent = g.error || "The install failed. See the panel logs.";
     $("progress-error").hidden = false;
     $("progress-again").hidden = false;
+    failedGame = g.id;
   }
   installId = null;
 }
 
+let failedGame = null; // the game whose last install or edit failed, so "Try again" can reopen its settings
 $("progress-again").addEventListener("click", () => {
   $("progress").hidden = true;
+  const g = failedGame && games.find((x) => x.id === failedGame);
+  failedGame = null;
+  if (g) { startEdit(g); return; }
   form.hidden = !selected;
   schedulePreview();
 });
 
 function startEdit(g) {
   editing = g.id;
+  copying = null; // a copy left open must not turn this save into a copy_from request
   selected = g.module;
   idTouched = true;
   renderCatalogue();
@@ -768,16 +799,23 @@ function leaveCopy() {
   renderCatalogue();
 }
 
-$("cancel-edit").addEventListener("click", () => {
-  if (copying) { form.hidden = true; leaveCopy(); return; }
+// leaveEdit puts the form back to "add a game": after Cancel, and after a saved edit. Without it `editing` stays
+// set, the catalogue stays disabled and every later Add or Enable silently does nothing (or sends a PUT).
+function leaveEdit() {
   editing = null;
   selected = null;
-  form.hidden = true;
   form.elements.id.readOnly = false;
   $("basics-title").textContent = "Name it";
   $("enable").textContent = "Enable";
   $("cancel-edit").hidden = true;
+  document.querySelectorAll(".pick").forEach((b) => { b.disabled = false; });
   renderCatalogue();
+}
+
+$("cancel-edit").addEventListener("click", () => {
+  if (copying) { form.hidden = true; leaveCopy(); return; }
+  form.hidden = true;
+  leaveEdit();
 });
 
 // ---------- modules from a source ----------

@@ -398,7 +398,7 @@ func (m *Manager) Preview(r Request) (*Plan, error) {
 	}
 	r = m.withDefaults(r)
 	r, _ = m.withSecrets(r, func() string { return "placeholder" })
-	g, mf, err := m.validate(r, false)
+	g, mf, err := m.validate(r, r.Editing && m.find(r.ID) != nil)
 	if err != nil {
 		return nil, err
 	}

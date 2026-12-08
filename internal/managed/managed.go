@@ -125,6 +125,9 @@ type Request struct {
 	// CopyFrom names an enabled game of the same module whose secrets fill any this request leaves out, so a
 	// profile made from it needs no retyping of join passwords. Only the dashboard sends it; it is never stored.
 	CopyFrom string `json:"copy_from,omitempty"`
+	// Editing is sent only with a preview, by the edit form: the game already exists and is being changed, so the
+	// preview must not refuse its id as taken. Enable and Update ignore it.
+	Editing bool `json:"editing,omitempty"`
 	// Generated names the secrets the panel made up (not typed by the admin); the card shows their values, which
 	// stay in secrets.json. Typing a value for one in the edit form takes it off the list.
 	Generated []string `json:"generated,omitempty"`

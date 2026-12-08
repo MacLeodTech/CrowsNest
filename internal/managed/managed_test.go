@@ -1653,3 +1653,21 @@ func TestRepairRecreatesADeletedContainer(t *testing.T) {
 		t.Error("game missing from the dashboard after a repair")
 	}
 }
+
+// The edit form previews an enabled game's own id; that must not read as "already enabled".
+func TestPreviewOfAnEnabledGameWhileEditing(t *testing.T) {
+	m, _ := newManager(t)
+	req := Request{ID: "minecraft", Module: "minecraft",
+		Options: map[string]string{"eula": "TRUE"}, Secrets: map[string]string{"rcon_password": "x"}}
+	if err := m.Enable(req); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, m, "minecraft", StateReady)
+	if _, err := m.Preview(req); err == nil || !strings.Contains(err.Error(), "already enabled") {
+		t.Fatalf("a new-game preview of a taken id = %v, want already enabled", err)
+	}
+	req.Editing = true
+	if p, err := m.Preview(req); err != nil || !p.Fits {
+		t.Fatalf("editing preview: %+v %v", p, err)
+	}
+}
