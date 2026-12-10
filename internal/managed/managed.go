@@ -57,10 +57,12 @@ type Manager struct {
 	// Backups is the panel's view of the shared backups folder; each game's
 	// folder is created in it before the container is. Needed when
 	// Platform.BackupsRoot is set.
-	Backups  *backup.Root
-	Modules  *modules.Set
-	Config   *config.Config
-	Docker   Docker
+	Backups *backup.Root
+	Modules *modules.Set
+	Config  *config.Config
+	Docker  Docker
+	// Resolver looks a tag up in its registry for CheckUpdates; nil turns the update check off.
+	Resolver TagResolver
 	Wire     *dockerctl.Client // for module wiring (status, logs, exec)
 	Registry *games.Registry
 	// Settle is how long a new game waits for the guard to pick up its scope.
@@ -90,7 +92,8 @@ type entry struct {
 
 	rendered *modules.Rendered
 	stop     context.CancelFunc
-	refresh  string // outcome of the last image update: RefreshUpdated or RefreshUpToDate
+	seen     updateSeen // what the registry last said the tag points to
+	refresh  string     // outcome of the last image update: RefreshUpdated or RefreshUpToDate
 }
 
 // pin is the exact image a game runs. A game is pulled by tag, and the digest
@@ -157,6 +160,11 @@ type Info struct {
 	PreviousDigest string `json:"previous_digest,omitempty"`
 	// Refresh is how the last Update image ended: "updated" or "up_to_date".
 	Refresh string `json:"refresh,omitempty"`
+	// UpdateAvailable: the registry's digest for the tag differs from the one the game runs (checked daily).
+	// LatestDigest is that digest and UpdateCheckedAt (RFC 3339) when it was looked up.
+	UpdateAvailable bool   `json:"update_available,omitempty"`
+	LatestDigest    string `json:"latest_digest,omitempty"`
+	UpdateCheckedAt string `json:"update_checked_at,omitempty"`
 	// ContainerMissing: the game is set up and ready but its container is gone (deleted from the host). Repair
 	// pulls the image again if needed and recreates the container from the saved settings.
 	ContainerMissing bool `json:"container_missing,omitempty"`

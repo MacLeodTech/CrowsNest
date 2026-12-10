@@ -80,6 +80,9 @@ type ManagedConfig struct {
 	// CatalogueURL is an https address of an index.json listing modules (see docs/modules.md). The dashboard shows
 	// its entries as a pick list; it is only a list of pointers, and every install still needs a trusted signature.
 	CatalogueURL string `yaml:"catalogue_url"`
+	// UpdateCheck is the local time ("HH:MM", default "03:00") of the daily look-up of each game's image tag in its
+	// registry, which marks a game "update available" when the tag points to a newer image. "off" turns it off.
+	UpdateCheck string `yaml:"update_check"`
 }
 
 // TrustedKey is one publisher key a module signature may be made with.
@@ -711,6 +714,11 @@ func (c *Config) validate() error {
 	if u := c.Managed.CatalogueURL; u != "" {
 		if pu, err := url.Parse(u); err != nil || pu.Scheme != "https" || pu.Host == "" {
 			return fmt.Errorf("managed.catalogue_url must be an https:// address")
+		}
+	}
+	if u := c.Managed.UpdateCheck; u != "" && u != "off" {
+		if _, err := time.Parse("15:04", u); err != nil {
+			return fmt.Errorf(`managed.update_check must be a 24-hour time like "03:00", or "off"`)
 		}
 	}
 	if c.Managed.Dir != "" {

@@ -4,6 +4,14 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
+## Update-available notice (unreleased)
+
+- **Games say when a newer image exists.** A daily check (`managed.update_check`, default 03:00, `off` to disable)
+  compares each pinned game's registry tag with the digest it runs, without pulling. The Games page and the overview
+  card (admins) show "new version available" and an **Update image** button. Package `internal/imagecheck`. Tests:
+  `TestCheckUpdatesFlagsANewerBuildWithoutTouchingTheGame`, `TestTokenServiceMustBeOnTheRegistrysSite`,
+  `TestListGamesFlagsAnUpdateForAdminsOnly`.
+
 ## Extra environment variables per game (unreleased)
 
 - **A game can take extra environment variables from the Games form** (reserved option `extra_env`, *More settings*):

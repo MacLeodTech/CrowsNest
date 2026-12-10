@@ -41,6 +41,11 @@ function imageLine(g) {
   } else if (g.state !== "installing") {
     p.append(el("span", "fleet-image-note", "not pinned yet: Update image pins it"));
   }
+  if (g.update_available) {
+    const n = el("span", "fleet-image-note", `new version available (${shortDigest(g.latest_digest)}): Update image`);
+    n.title = `The registry's ${g.image || "tag"} now points to ${g.latest_digest}${g.update_checked_at ? ", checked " + g.update_checked_at : ""}.`;
+    p.append(n);
+  }
   return p;
 }
 
@@ -112,7 +117,7 @@ function renderFleet(configured) {
     edit.type = "button"; edit.disabled = busy;
     edit.addEventListener("click", () => startEdit(g));
     const failed = g.state === "failed";
-    const upd = el("button", failed ? "btn btn-primary" : "btn btn-ghost", failed ? "Retry install" : "Update image");
+    const upd = el("button", failed || g.update_available ? "btn btn-primary" : "btn btn-ghost", failed ? "Retry install" : "Update image");
     upd.type = "button"; upd.disabled = busy;
     upd.addEventListener("click", async () => {
       const name = g.display_name || g.id;
