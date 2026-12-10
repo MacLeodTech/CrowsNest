@@ -405,6 +405,9 @@ type gameSummary struct {
 	// can't be read yet. The card says so instead of showing nothing.
 	IdleWaiting bool `json:"idle_waiting"`
 
+	// UpdateAvailable (admins only): the game's image tag now points to a newer image than the one it runs.
+	UpdateAvailable bool `json:"update_available,omitempty"`
+
 	// StartError is the error from this game's most recent background
 	// start, if it failed; StartErrorAt is when (unix seconds), so the UI
 	// can tell a new failure from one it has already shown.
@@ -449,6 +452,10 @@ func (a *App) listGames(r *http.Request) []gameSummary {
 	out := make([]gameSummary, len(defs))
 	snaps := a.observeAll(r.Context(), defs)
 	admin := a.Auth.Sessions.RoleFor(actor(r)) == auth.RoleAdmin
+	var updates map[string]bool
+	if u, ok := a.Managed.(updateReporter); ok && admin {
+		updates = u.UpdatesAvailable()
+	}
 	for i, d := range defs {
 		out[i] = gameSummary{
 			ID:          d.ID,
@@ -456,6 +463,7 @@ func (a *App) listGames(r *http.Request) []gameSummary {
 			Status:      a.gameStatus(d, snaps[i].Status).String(),
 			AutoStop:    games.CanCountPlayers(d),
 		}
+		out[i].UpdateAvailable = updates[d.ID]
 		if a.Crashes != nil && a.Crashes.Looping(d.ID) {
 			out[i].CrashLooping = true
 		}
@@ -487,6 +495,9 @@ func (a *App) listGames(r *http.Request) []gameSummary {
 	}
 	return out
 }
+
+// updateReporter is what the managed-game manager offers for the overview's "new version" notice.
+type updateReporter interface{ UpdatesAvailable() map[string]bool }
 
 // playersResponse is the /api/games/{id}/players shape. Available is false
 // whenever the game has no PlayerCounter wired or its count is currently

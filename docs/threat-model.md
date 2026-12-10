@@ -91,6 +91,7 @@ depth yet: `exclusivity`, `rcon`, `probes`, `backup/offsite`, `passkey`, `mfa`, 
 | Growing the sign-in throttle list | A key keeps at most `max` entries | |
 | Slow request bodies on the panel | `ReadHeaderTimeout` only | Roadmap: per-request deadlines |
 | Anything else on the guard's network | `GUARD_ALLOW_FROM` closes other clients | Unset by default |
+| The daily image-update check reaching somewhere it should not | It is one `HEAD` to the registry named in a game's image (already admitted by the policy's `images`) and, for a bearer challenge, to a token service that must be https and on the registry's own site (Docker Hub: `auth.docker.io`); redirects are not followed, answers are size-limited, nothing is pulled or written. `managed.update_check: off` removes it | The panel makes outbound HTTPS calls to registries; a registry could lie about a digest, which only makes the dashboard say "update available" |
 | Notification channel failure hides an incident | Retries, then a dashboard banner | |
 
 ### Elevation of privilege

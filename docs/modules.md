@@ -406,6 +406,15 @@ affected, and a scope cannot switch it off for itself (it is not a scope key). S
 `Policy.Admit` and the catalogue's verdicts do not change. Settings shows the setting; a dashboard save that does not
 send it keeps what the file has.
 
+**Update available.** Once a day at `managed.update_check` (local time, default `03:00`, `off` disables; also once a
+minute after start) the panel asks each pinned game's registry which digest its tag points to now: one `HEAD` of the
+manifest, with the anonymous token handshake when the registry wants one. Nothing is pulled and no container is touched,
+and it never goes through the Docker engine. When the answer differs from the digest the game runs, the game is
+flagged `update_available` (with `latest_digest`, `update_checked_at`) on the Games page and, for admins, on the
+overview card, each with an **Update image** button (the game must be stopped). The registry is the one in the image
+name; only public images can be checked, and a failed look-up keeps what was known. "Newer" says nothing about what
+changed or which vulnerabilities it fixes.
+
 ### Options that fill themselves in
 
 A module option can say `derive: "http://{id}:8212"`. For a game enabled from the dashboard, an option left empty
