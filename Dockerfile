@@ -5,7 +5,7 @@
 
 # Stage 1: build the Go binary on the build machine's native platform and
 # cross-compile for the target (no QEMU emulation of the Go toolchain).
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
