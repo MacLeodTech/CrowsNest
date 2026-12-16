@@ -12,24 +12,9 @@ removed, and the former tracks A, B and C were merged into the sections below so
 
 Phases 0, 1, 3, 4, 5 and 6 of the modular-games rework are done (see `CHANGELOG.md`).
 
-## Priority order (updated 2026-11-18)
+## Priority order (updated 2026-12-16)
 
-### Now: finish the idle-shutdown fix (found 2026-12-01)
-
-Prod Palworld ran 1d 8h with no players because idle and night shutdown never saw it online. Cause: a managed game is
-removed from the registry and added back on edit/repair; a state-hub observer that woke in that gap ended and
-`Reconcile` never restarted it, so `Hub.Get` (idle loop, night loop, `/metrics`) kept a stale reading while the
-dashboard (`Hub.Current`) fell back to a direct probe and showed "online". Fixed and logged on branch
-`fix-idle-observer-restart` (regression tests included). Left:
-
-- [ ] **Open the PR, merge, release, and deploy to prod** (needs the owner's go-ahead at each step). Restarting the
-  panel also clears the bad state until then.
-- [ ] **Verify on prod:** start Palworld, leave it empty, and confirm the card shows an idle countdown and the game
-  stops at the grace period (one hour with no player seen, then 20 minutes). `crowsnest_game_up` in `/metrics` should
-  read 1 while it runs. Also check night shutdown stops a game left running into 23:00-05:00.
-- [ ] **Check Valheim and Windrose** observers on prod after the deploy; they went through the same reinstall path.
-
-### Then: live checks on prod (one play session each)
+### Now: live checks on prod (one play session each)
 
 Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11-18 (see `CHANGELOG.md`). Left:
 
@@ -40,6 +25,9 @@ Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11
   apply it (the image's updater applies it; not tried yet).
 - [ ] **Valheim crossplay** join code and player names with `CROSSPLAY=1` (the log patterns come from the known
   format, not a capture).
+- [ ] **Valheim and Windrose idle observers, and night shutdown.** The idle-shutdown fix (#100) is released and Palworld's
+  idle stop is confirmed live (2026-12-16). Start Valheim and Windrose (they went through the same reinstall path) and
+  confirm each card shows an idle countdown; check night shutdown stops a game left running into 23:00-05:00.
 - [ ] **Idle and night auto-stop with real Discord notices.** Set `DISCORD_WEBHOOK_URL` on prod first (the channel
   only accepts discord.com addresses). Notices are verified on the test stack (start, stop, backup, restore, crash
   loop, offsite) but not on Discord itself. A game gets a fixed one-hour grace until a player has been seen, so this
@@ -83,11 +71,8 @@ The review and its fixes are in `CHANGELOG.md` and the findings table is in `doc
     (needs root; see `docs/operating.md`);
   - `DISCORD_WEBHOOK_URL` is not set, so no Discord notices go out, including the audit anchor (set it in `.env`,
     restart the panel, then confirm the anchor notice arrives; see the live check above);
-  - `jeff` and `scott` still have stored password hashes in `users.env` though password login is off (remove them);
-  - enrol TOTP or a passkey on every admin (check the Users page).
-- [ ] **Lockout from a new address** is still possible while an attack on one name runs: the per-user throttle
-  exempts only addresses that user signed in from in the last 30 days (now kept in `known-addrs.json`). A progressive
-  delay instead of a block, or a second factor that bypasses it, would close the rest.
+  Checked 2026-12-16: doctor shows these two warnings and no failures; the games disk's mount options are not
+  visible from the panel (an info note). The old "admin signs in with a password alone" warning is gone.
 
 ### Features to consider
 

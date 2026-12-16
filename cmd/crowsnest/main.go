@@ -32,6 +32,7 @@ import (
 	"github.com/macleodtech/crowsnest/internal/games"
 	"github.com/macleodtech/crowsnest/internal/history"
 	"github.com/macleodtech/crowsnest/internal/idleshutdown"
+	"github.com/macleodtech/crowsnest/internal/imagecheck"
 	"github.com/macleodtech/crowsnest/internal/logging"
 	"github.com/macleodtech/crowsnest/internal/managed"
 	"github.com/macleodtech/crowsnest/internal/mfa"
@@ -529,6 +530,10 @@ func serve() error {
 		}
 		app.Modules, app.ModulesDir = mods, cfg.ModulesDir
 		app.CatalogueURL = cfg.Managed.CatalogueURL
+		if uc := cfg.Managed.UpdateCheck; uc != "off" {
+			mgr.Resolver = &imagecheck.Client{}
+			go mgr.RunUpdateChecks(ctx, uc)
+		}
 		log.Printf("managed games: enabled from the dashboard, state in %s, policy %s", cfg.Managed.Dir, cfg.Managed.PolicyFile)
 	}
 

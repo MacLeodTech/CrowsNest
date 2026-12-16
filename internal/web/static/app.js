@@ -62,6 +62,39 @@ function setCrashLooping(id, looping) {
   }
 }
 
+// setUpdateAvailable shows the "new version available" row (admins only: the server sends the flag only to them).
+// Updating recreates the container, so the button works only while the game is stopped.
+function setUpdateAvailable(id, on) {
+  const card = cardFor(id);
+  const row = card && card.querySelector(".card-update");
+  if (!row) return;
+  card.dataset.update = on ? "1" : "";
+  row.hidden = !on;
+  const btn = row.querySelector(".card-update-btn");
+  const stopped = card.dataset.status === "offline";
+  btn.disabled = !stopped;
+  btn.title = stopped ? "" : "Stop the game first: the container is recreated on the new image";
+}
+
+async function updateImage(card) {
+  const id = card.dataset.id, name = card.dataset.name;
+  const ok = await confirmAction({
+    eyebrow: "// refit",
+    title: `Update ${name}?`,
+    message: "This pulls the image again. If it points to a new image, the container is recreated on it (the data folder is kept) and the current image is kept for Roll back on the Games page. Back up first: a world saved by a newer version may not load in an older one.",
+    confirmLabel: "Update image",
+  });
+  if (!ok) return;
+  const res = await callAPI(`/api/managed/games/${encodeURIComponent(id)}/refresh`, { method: "POST" });
+  if (!res.ok) { toast(await errorText(res, "Update"), "error"); return; }
+  toast(`${name}: updating the image. Follow it on the Games page.`, "info");
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".card-update-btn");
+  if (btn) updateImage(btn.closest(".game-card"));
+});
+
 function setStatus(id, status) {
   const card = cardFor(id);
   if (!card) return;
@@ -79,6 +112,7 @@ function setStatus(id, status) {
   // that's running or coming up. (A game that's up while a *different* one
   // is chosen still goes through the switch dialog on the server's 409.)
   applyButtons(card, status);
+  setUpdateAvailable(id, card.dataset.update === "1");
 
   // While starting, (re)open the progress stream on every update: it ends
   // early while the image is still being pulled (no container yet), and
@@ -659,6 +693,7 @@ function applyGames(games) {
   games.forEach((g) => {
     setStatus(g.id, g.status);
     setCrashLooping(g.id, g.crash_looping);
+    setUpdateAvailable(g.id, g.update_available);
     setPlayerCount(g.id, g.player_count);
     setJoinCodes(g.id, g.join_codes);
     setIdleTimer(g.id, g.idle_seconds_left, g.idle_waiting);
