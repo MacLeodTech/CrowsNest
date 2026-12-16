@@ -36,6 +36,10 @@ Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11
 
 ### Next: data safety and ops
 
+- [ ] **Host memory pressure (found 2026-12-02).** Palworld is capped at 10 GB on a 15 GB host that also runs dev
+  tools, the runners and other stacks; one memory spike froze the host and Docker (kernel OOM kills, load average 246,
+  Docker timed out). Decide on a guard: memory limits or a lower priority for the dev user slice, fewer concurrent
+  builds, or a bigger swap/RAM plan. Check `journalctl -k | grep -i oom` for the trigger when it happens again.
 - [ ] **Valheim stop backup is taken before the shutdown save.** Valheim has no on-demand save, so the panel's stop
   backup runs first and holds the previous autosave (seen 2026-11-18: backup had `_main.3` at 07:10:15, the shutdown
   save wrote `_main.4` at 07:10:18). The world is safe, but a restore loses up to one autosave interval. Confirmed
