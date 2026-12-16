@@ -173,3 +173,12 @@ function confirmAction({ title, message = "", confirmLabel = "Confirm", danger =
     if (bar.classList.contains("nav-open") && !bar.contains(e.target)) set(false);
   });
 })();
+
+// Every callAPI that is not wrapped in its own try/catch ends up here when the network is down. Without this the
+// button that started it stays disabled and nothing says why.
+window.addEventListener("unhandledrejection", (e) => {
+  if (e.reason instanceof TypeError && /fetch|network/i.test(e.reason.message)) {
+    e.preventDefault();
+    toast("Could not reach the server. Check the connection and try again.", "error");
+  }
+});

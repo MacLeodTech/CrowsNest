@@ -413,6 +413,14 @@ func (m *Manifest) Render(g config.GameConfig, p Platform) (*Rendered, error) {
 		}
 		svc.Environment = append(svc.Environment, name+"="+val)
 	}
+	extra, err := ParseExtraEnv(g.Options[ExtraEnvOption], moduleEnvNames(rt))
+	if err != nil {
+		return nil, fmt.Errorf("game %q: %w", g.ID, err)
+	}
+	for _, e := range extra {
+		// Literal values: no ${...} expansion, so one cannot read the panel's own environment.
+		svc.Environment = append(svc.Environment, strings.ReplaceAll(e, "$", "$$"))
+	}
 	r.Service, r.Scope = svc, scope
 	if len(r.restore) > 0 {
 		rs := GuardScope{

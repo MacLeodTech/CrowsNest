@@ -12,5 +12,5 @@ for _ in $(seq 1 120); do
   sleep 1
 done
 docker run --rm --network host --ipc=host -e CI -e E2E_PORT="$PORT" -e E2E_EXTERNAL_SERVER=1 \
-  -v "$PWD/e2e:/work" -w /work mcr.microsoft.com/playwright:v1.49.1-noble \
+  -v "$PWD/e2e:/work" -w /work mcr.microsoft.com/playwright:v1.66.0-noble \
   sh -c 'npm ci --no-audit --no-fund >/dev/null && npx playwright test "$@"' sh "$@"

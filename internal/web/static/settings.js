@@ -574,7 +574,9 @@ function initOIDC() {
       name.textContent = p.name;
       const tags = document.createElement("span");
       tags.className = "user-tags";
-      tags.textContent = [p.enabled ? "on" : "off", new URL(p.issuer).host].join(" · ");
+      let host = p.issuer;
+      try { host = new URL(p.issuer).host; } catch (err) { /* show it as typed */ }
+      tags.textContent = [p.enabled ? "on" : "off", host].join(" · ");
       const actions = document.createElement("span");
       actions.className = "user-actions";
       const mk = (label, fn, danger) => {
@@ -803,8 +805,6 @@ loaders.modules = async () => {
   });
 };
 
-showPane();
-
 loaders.backups = async () => {
   const res = await callAPI("/api/backups/overview");
   if (!res.ok) { toast(await errorText(res, "Loading backups"), "error"); return; }
@@ -839,3 +839,6 @@ loaders.backups = async () => {
   orphans.hidden = !(h && h.orphans && h.orphans.length);
   if (!orphans.hidden) orphans.textContent = `Folders no game uses (kept, never deleted by CrowsNest): ${h.orphans.join(", ")}.`;
 };
+
+// Last, so every loader above exists when a deep link such as /settings#backups picks its pane.
+showPane();

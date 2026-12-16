@@ -12,44 +12,9 @@ removed, and the former tracks A, B and C were merged into the sections below so
 
 Phases 0, 1, 3, 4, 5 and 6 of the modular-games rework are done (see `CHANGELOG.md`).
 
-## Priority order (updated 2026-11-18)
+## Priority order (updated 2026-12-16)
 
-### Now: finish the idle-shutdown fix (found 2026-12-01)
-
-Prod Palworld ran 1d 8h with no players because idle and night shutdown never saw it online (a state-hub observer
-that ended while its game was out of the registry was never restarted). Fixed in v0.16.33 (PR #100, merged and
-released 2026-12-02) and running on prod. The card now also says "Auto-stop: waiting for a player count" when it
-can't read players. What the 2026-12-02 prod test showed: the countdown appeared (57 minutes), and the stale-reading
-warning fired when Docker became unreachable. The auto-stop itself is **not yet confirmed**: the host ran out of
-memory from about 08:57 (load average 246, kernel OOM kills at 08:57, 09:04 and 09:10; `rust-analyzer`, a `rust-lld`
-link and headless Chrome were among the victims), Docker timed out, and the owner stopped Palworld at 09:10, before
-the one-hour grace (due 09:17) ended. Left, to do in a quiet spot in the day (**no builds, rust-analyzer or e2e runs
-on the prod host while testing**; check `free -h` and swap first):
-
-- [ ] **Re-run the Palworld idle test.** Start it through the panel (so the start backup runs), leave it empty and
-  check, in order:
-  1. the card shows an idle countdown from about 60:00 (or "waiting for a player count", which would mean the count
-     can't be read; tell me and check the logs);
-  2. `crowsnest_game_up{game="palworld"}` reads 1 in `/metrics`;
-  3. about one hour after the start the game stops by itself, the History page has an `auto_stop` entry ("idle: no
-     players for 1h0m0s") and a stop backup ran;
-  4. to see the shorter 20-minute grace, join and leave once before waiting.
-  Panel log lines to look for: `idleshutdown: stopping palworld after 1h0m0s with no players`. A line such as
-  `idleshutdown: no reading for palworld` or `the reading ... is ... old` means the observer is not feeding it.
-- [ ] **Check the Valheim and Windrose observers.** Start each once through the panel; the card should show a player
-  count (or the waiting note) and `crowsnest_game_up` should read 1. Neither has been started since the fix.
-- [ ] **Night shutdown.** Leave an empty game running past 23:00; it should stop between 23:00 and 05:00 with a
-  `night shutdown` notice and history entry.
-- [ ] **Stop save timeout.** On the 09:10 stop, Palworld's pre-stop save call timed out
-  (`exclusivity: prepare stop of palworld: ... context deadline exceeded`) while the host was starved, and the panel
-  stopped anyway. Not a bug on its own, but check on a healthy stop that the save succeeds and the stop backup holds
-  the latest world.
-- [ ] **Host memory pressure (found 2026-12-02).** Palworld is capped at 10 GB on a 15 GB host that also runs dev
-  tools, the runners and other stacks; one memory spike froze the host and Docker. Decide on a guard: memory limits or
-  a lower priority for the dev user slice, fewer concurrent builds, or a bigger swap/RAM plan. Check `journalctl -k |
-  grep -i oom` for the trigger when it happens again.
-
-### Then: live checks on prod (one play session each)
+### Now: live checks on prod (one play session each)
 
 Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11-18 (see `CHANGELOG.md`). Left:
 
@@ -60,6 +25,9 @@ Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11
   apply it (the image's updater applies it; not tried yet).
 - [ ] **Valheim crossplay** join code and player names with `CROSSPLAY=1` (the log patterns come from the known
   format, not a capture).
+- [ ] **Valheim and Windrose idle observers, and night shutdown.** The idle-shutdown fix (#100) is released and Palworld's
+  idle stop is confirmed live (2026-12-16). Start Valheim and Windrose (they went through the same reinstall path) and
+  confirm each card shows an idle countdown; check night shutdown stops a game left running into 23:00-05:00.
 - [ ] **Idle and night auto-stop with real Discord notices.** Set `DISCORD_WEBHOOK_URL` on prod first (the channel
   only accepts discord.com addresses). Notices are verified on the test stack (start, stop, backup, restore, crash
   loop, offsite) but not on Discord itself. A game gets a fixed one-hour grace until a player has been seen, so this
@@ -68,6 +36,10 @@ Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11
 
 ### Next: data safety and ops
 
+- [ ] **Host memory pressure (found 2026-12-02).** Palworld is capped at 10 GB on a 15 GB host that also runs dev
+  tools, the runners and other stacks; one memory spike froze the host and Docker (kernel OOM kills, load average 246,
+  Docker timed out). Decide on a guard: memory limits or a lower priority for the dev user slice, fewer concurrent
+  builds, or a bigger swap/RAM plan. Check `journalctl -k | grep -i oom` for the trigger when it happens again.
 - [ ] **Valheim stop backup is taken before the shutdown save.** Valheim has no on-demand save, so the panel's stop
   backup runs first and holds the previous autosave (seen 2026-11-18: backup had `_main.3` at 07:10:15, the shutdown
   save wrote `_main.4` at 07:10:18). The world is safe, but a restore loses up to one autosave interval. Confirmed
@@ -103,11 +75,8 @@ The review and its fixes are in `CHANGELOG.md` and the findings table is in `doc
     (needs root; see `docs/operating.md`);
   - `DISCORD_WEBHOOK_URL` is not set, so no Discord notices go out, including the audit anchor (set it in `.env`,
     restart the panel, then confirm the anchor notice arrives; see the live check above);
-  - `jeff` and `scott` still have stored password hashes in `users.env` though password login is off (remove them);
-  - enrol TOTP or a passkey on every admin (check the Users page).
-- [ ] **Lockout from a new address** is still possible while an attack on one name runs: the per-user throttle
-  exempts only addresses that user signed in from in the last 30 days (now kept in `known-addrs.json`). A progressive
-  delay instead of a block, or a second factor that bypasses it, would close the rest.
+  Checked 2026-12-16: doctor shows these two warnings and no failures; the games disk's mount options are not
+  visible from the panel (an info note). The old "admin signs in with a password alone" warning is gone.
 
 ### Features to consider
 

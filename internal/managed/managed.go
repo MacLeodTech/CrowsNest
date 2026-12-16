@@ -57,10 +57,12 @@ type Manager struct {
 	// Backups is the panel's view of the shared backups folder; each game's
 	// folder is created in it before the container is. Needed when
 	// Platform.BackupsRoot is set.
-	Backups  *backup.Root
-	Modules  *modules.Set
-	Config   *config.Config
-	Docker   Docker
+	Backups *backup.Root
+	Modules *modules.Set
+	Config  *config.Config
+	Docker  Docker
+	// Resolver looks a tag up in its registry for CheckUpdates; nil turns the update check off.
+	Resolver TagResolver
 	Wire     *dockerctl.Client // for module wiring (status, logs, exec)
 	Registry *games.Registry
 	// Settle is how long a new game waits for the guard to pick up its scope.
@@ -90,7 +92,8 @@ type entry struct {
 
 	rendered *modules.Rendered
 	stop     context.CancelFunc
-	refresh  string // outcome of the last image update: RefreshUpdated or RefreshUpToDate
+	seen     updateSeen // what the registry last said the tag points to
+	refresh  string     // outcome of the last image update: RefreshUpdated or RefreshUpToDate
 }
 
 // pin is the exact image a game runs. A game is pulled by tag, and the digest
@@ -125,6 +128,9 @@ type Request struct {
 	// CopyFrom names an enabled game of the same module whose secrets fill any this request leaves out, so a
 	// profile made from it needs no retyping of join passwords. Only the dashboard sends it; it is never stored.
 	CopyFrom string `json:"copy_from,omitempty"`
+	// Editing is sent only with a preview, by the edit form: the game already exists and is being changed, so the
+	// preview must not refuse its id as taken. Enable and Update ignore it.
+	Editing bool `json:"editing,omitempty"`
 	// Generated names the secrets the panel made up (not typed by the admin); the card shows their values, which
 	// stay in secrets.json. Typing a value for one in the edit form takes it off the list.
 	Generated []string `json:"generated,omitempty"`
@@ -154,6 +160,11 @@ type Info struct {
 	PreviousDigest string `json:"previous_digest,omitempty"`
 	// Refresh is how the last Update image ended: "updated" or "up_to_date".
 	Refresh string `json:"refresh,omitempty"`
+	// UpdateAvailable: the registry's digest for the tag differs from the one the game runs (checked daily).
+	// LatestDigest is that digest and UpdateCheckedAt (RFC 3339) when it was looked up.
+	UpdateAvailable bool   `json:"update_available,omitempty"`
+	LatestDigest    string `json:"latest_digest,omitempty"`
+	UpdateCheckedAt string `json:"update_checked_at,omitempty"`
 	// ContainerMissing: the game is set up and ready but its container is gone (deleted from the host). Repair
 	// pulls the image again if needed and recreates the container from the saved settings.
 	ContainerMissing bool `json:"container_missing,omitempty"`
@@ -200,7 +211,7 @@ const (
 var (
 	idRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
 	tagRe   = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
-	reserve = map[string]bool{"image": true, "tag": true, "ports": true, "data_dir": true, "ram": true}
+	reserve = map[string]bool{"image": true, "tag": true, "ports": true, "data_dir": true, "ram": true, modules.ExtraEnvOption: true}
 )
 
 // backupFor is the module's backup block for game id. With a shared backups

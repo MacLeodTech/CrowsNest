@@ -186,7 +186,10 @@ crowsnest render --config config.yaml --compose games.compose.yaml --scopes scop
   `${MINECRAFT_MOTD:-A CrowsNest Minecraft server}`, so an existing `.env` keeps working.
   **Secret options are never written into a file**: they always render as `${MINECRAFT_RCON_PASSWORD:-}`.
 - Reserved options for any game: `image`, `tag` (default `latest`), `ports` (`27015/udp,27016:27015/tcp`),
-  `data_dir` (a plain folder name under `games_root`). A shared module such as `source` has no image of its own,
+  `data_dir` (a plain folder name under `games_root`). `extra_env` adds environment variables to one game, one `NAME=value` per line
+  (Games page, *More settings*; applied when the container is next recreated). Names the module already sets, `PATH`,
+  `LD_*`, `DOCKER_*`, `CROWSNEST_*` and `GUARD_*` are refused, values are literal (no `${...}`), and it is not a place
+  for secrets: it is stored with the game's other options. A shared module such as `source` has no image of its own,
   so every game using it sets `image` (and `ports`).
 - A module can only ask for what the guard allows by default: its own image, bind folders under `games_root`, the
   games network, published ports, no privileges. Windrose needs a macvlan address and `seccomp=unconfined`, so it
@@ -402,6 +405,15 @@ pin_digests`. Pulls by tag stay allowed (that is how a new digest is found). The
 affected, and a scope cannot switch it off for itself (it is not a scope key). Scopes name repositories only, so
 `Policy.Admit` and the catalogue's verdicts do not change. Settings shows the setting; a dashboard save that does not
 send it keeps what the file has.
+
+**Update available.** Once a day at `managed.update_check` (local time, default `03:00`, `off` disables; also once a
+minute after start) the panel asks each pinned game's registry which digest its tag points to now: one `HEAD` of the
+manifest, with the anonymous token handshake when the registry wants one. Nothing is pulled and no container is touched,
+and it never goes through the Docker engine. When the answer differs from the digest the game runs, the game is
+flagged `update_available` (with `latest_digest`, `update_checked_at`) on the Games page and, for admins, on the
+overview card, each with an **Update image** button (the game must be stopped). The registry is the one in the image
+name; only public images can be checked, and a failed look-up keeps what was known. "Newer" says nothing about what
+changed or which vulnerabilities it fixes.
 
 ### Options that fill themselves in
 

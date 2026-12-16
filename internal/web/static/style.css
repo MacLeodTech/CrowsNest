@@ -278,6 +278,8 @@ h1, h2, h3, p { margin: 0; }
 .status-starting .beacon { background: var(--warn); animation: blink 0.9s steps(2) infinite; }
 .status-stopping { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
 .status-stopping .beacon { background: var(--warn); animation: blink 1.6s steps(2) infinite; }
+.card-update { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.5rem 0; padding: 0.4rem 0.6rem; border: 1px solid color-mix(in srgb, var(--accent, #d4a017) 50%, transparent); border-radius: 6px; font-size: 0.85rem; }
+.card-update[hidden] { display: none; }
 .status-crashloop { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
 .status-crashloop .beacon { background: var(--danger); animation: blink 0.9s steps(2) infinite; }
 .status-checking .beacon { background: var(--muted); opacity: 0.6; }
@@ -590,6 +592,8 @@ h1, h2, h3, p { margin: 0; }
 .field { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.8rem; font-size: 0.88rem; }
 .field input, .field select { padding: 0.55rem 0.7rem; font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; }
 .field small { color: var(--muted); font-size: 0.78rem; }
+.field.field-check { flex-direction: row; align-items: center; gap: 0.5rem; }
+.field.field-check input { width: 1.05rem; height: 1.05rem; padding: 0; accent-color: var(--accent, currentColor); }
 .optional { color: var(--muted); font: 0.7rem var(--mono); margin-left: 0.4rem; }
 .more { margin-top: 1rem; }
 .more summary, .tech summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
@@ -725,6 +729,7 @@ fieldset.field legend { padding: 0; margin-bottom: 0.3rem; }
 .files-row .files-reset[hidden] { display: none; }
 .files-row.bool { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .files-row.bool .files-rowtext { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.files-needs { margin: 0 0 0.6rem; padding: 0.6rem 0.75rem; font-size: 0.85rem; border: 1px solid var(--border-strong); border-left: 3px solid var(--amber, #d9a441); border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .files-docs { margin: 0 0 0.6rem; font: 0.75rem var(--mono); display: flex; align-items: center; gap: 0.4rem; }
 .files-docs .icon { width: 0.95rem; height: 0.95rem; color: var(--cyan); flex: none; }
 .files-docs a { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.18em; overflow-wrap: anywhere; }

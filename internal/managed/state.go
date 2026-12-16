@@ -100,6 +100,12 @@ func (m *Manager) list() ([]Info, map[string]string) {
 		in := Info{ID: e.ID, Module: e.Module, State: e.State, Error: e.Error,
 			DisplayName: e.DisplayName, ConnectAddress: e.ConnectAddress, Connect: connect, Options: opts,
 			Image: e.Image, Digest: e.Digest, PreviousDigest: e.PreviousDigest, Refresh: e.refresh}
+		if d := newerDigest(e); d != "" {
+			in.UpdateAvailable, in.LatestDigest = true, d
+		}
+		if !e.seen.at.IsZero() {
+			in.UpdateCheckedAt = e.seen.at.UTC().Format(time.RFC3339)
+		}
 		for _, k := range e.Generated {
 			if v := e.Secrets[k]; v != "" {
 				if in.Generated == nil {

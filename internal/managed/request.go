@@ -65,6 +65,13 @@ func (m *Manager) validate(r Request, existing bool) (config.GameConfig, *module
 		if _, ok := known[k]; !ok && !reserve[k] {
 			return g, nil, fmt.Errorf("module %s has no option %q", mf.ID, k)
 		}
+		if k == modules.ExtraEnvOption {
+			if err := mf.ValidateExtraEnv(v); err != nil {
+				return g, nil, err
+			}
+			opts[k] = v
+			continue
+		}
 		if err := plainValue(k, v); err != nil {
 			return g, nil, err
 		}
@@ -398,7 +405,7 @@ func (m *Manager) Preview(r Request) (*Plan, error) {
 	}
 	r = m.withDefaults(r)
 	r, _ = m.withSecrets(r, func() string { return "placeholder" })
-	g, mf, err := m.validate(r, false)
+	g, mf, err := m.validate(r, r.Editing && m.find(r.ID) != nil)
 	if err != nil {
 		return nil, err
 	}

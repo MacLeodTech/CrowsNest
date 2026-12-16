@@ -4,6 +4,42 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
+## Doctor follow-ups (2026-12-16)
+
+- **Prod doctor run:** 0 failures. Cleared the stored password hashes of `jeff` and `scott` (password login is off;
+  their sessions were revoked, they sign in with Google). The lockout-from-a-new-address gap is accepted as residual
+  risk (documented in `docs/threat-model.md`): prod has password login off and passkey/Google sign-in are unaffected.
+
+## Update-available notice (unreleased)
+
+- **Games say when a newer image exists.** A daily check (`managed.update_check`, default 03:00, `off` to disable)
+  compares each pinned game's registry tag with the digest it runs, without pulling. The Games page and the overview
+  card (admins) show "new version available" and an **Update image** button. Package `internal/imagecheck`. Tests:
+  `TestCheckUpdatesFlagsANewerBuildWithoutTouchingTheGame`, `TestTokenServiceMustBeOnTheRegistrysSite`,
+  `TestListGamesFlagsAnUpdateForAdminsOnly`.
+
+## Extra environment variables per game (unreleased)
+
+- **A game can take extra environment variables from the Games form** (reserved option `extra_env`, *More settings*):
+  one `NAME=value` per line, e.g. Palworld's `BASE_CAMP_WORKER_MAX_NUM=18`, without turning on hand-editing of the
+  settings file. Names the module sets, `PATH`, `LD_*`, `DOCKER_*`, `CROWSNEST_*`, `GUARD_*` are refused, values are
+  literal. Tests: `TestExtraEnvReachesTheContainer`, `TestExtraEnvRefusals`, `TestExtraEnvOption`.
+
+## Games form and Files tab fixes (2026-12-07)
+
+- **Editing a game no longer reads as adding one.** The live preview validated an edit as a new game, so the game's own
+  id came back "already enabled" and Save stayed disabled (`Request.Editing`; Enable and Update ignore it). Edit mode
+  now ends after a saved edit, a copy left open no longer turns the next edit into `copy_from`, a network error on
+  Save re-enables the button, and "Try again" after a failed edit reopens that game's settings. Regression test:
+  `TestPreviewOfAnEnabledGameWhileEditing`.
+- **True/false options are tick boxes** (Palworld hand editing, Windrose+, Valheim server_public).
+- **A file can say what an edit needs to last** (`requires: "option=value"` in a module's `files:`). Palworld's settings
+  file requires `manual_settings=true`; when it is off the Files tab says edits are lost on the next start and
+  offers "Turn on and recreate". Palworld's hints state the game's limits for bases per guild (10) and pals per base (50).
+- **Web UI audit:** `/settings#backups` opened empty; Start/Stop/Backup said nothing when the connection dropped (a global
+  handler now covers requests with no handling of their own); a slow answer for one file could overwrite a newer one in
+  the Files editor; null `disks`/`events`/`playtime`, non-JSON stats and a bad OIDC issuer URL no longer throw.
+
 ## Idle-shutdown fix (2026-12-02)
 
 - **The card says why there is no idle countdown.** When idle shutdown is on and a game could be auto-stopped but its

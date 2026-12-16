@@ -60,6 +60,7 @@ depth yet: `exclusivity`, `rcon`, `probes`, `backup/offsite`, `passkey`, `mfa`, 
 | Upstream image changes | `pin_digests: true` makes a managed create name its image by digest | Off by default; `doctor` warns |
 | Bad archive restored | The restore runs in a one-shot container with no network and only that game's folders | A bad archive can corrupt that game's own data |
 | Path tricks in the file editor | Files are chosen by id; paths come from the module and are validated; edits run inside the game's container | |
+| A game's extra environment (`extra_env`) used to change how its process loads code | An admin-only option checked on save and again when the container is rendered: `NAME=value` lines only, names the module sets are refused, as are `PATH`, `LD_*`, `DOCKER_*`, `CROWSNEST_*` and `GUARD_*`; values are literal, so `${...}` cannot read the panel's environment. The guard's checks on the create body are unchanged | An admin can still set any other variable of that one game's own container, so it is not a place for secrets (stored with the game's options) |
 | Request smuggling at the guard | Strict parser: no chunked bodies, no `%`, `;` or `#` in paths, no repeated query keys | |
 
 ### Repudiation
@@ -90,6 +91,7 @@ depth yet: `exclusivity`, `rcon`, `probes`, `backup/offsite`, `passkey`, `mfa`, 
 | Growing the sign-in throttle list | A key keeps at most `max` entries | |
 | Slow request bodies on the panel | `ReadHeaderTimeout` only | Roadmap: per-request deadlines |
 | Anything else on the guard's network | `GUARD_ALLOW_FROM` closes other clients | Unset by default |
+| The daily image-update check reaching somewhere it should not | It is one `HEAD` to the registry named in a game's image (already admitted by the policy's `images`) and, for a bearer challenge, to a token service that must be https and on the registry's own site (Docker Hub: `auth.docker.io`); redirects are not followed, answers are size-limited, nothing is pulled or written. `managed.update_check: off` removes it | The panel makes outbound HTTPS calls to registries; a registry could lie about a digest, which only makes the dashboard say "update available" |
 | Notification channel failure hides an incident | Retries, then a dashboard banner | |
 
 ### Elevation of privilege

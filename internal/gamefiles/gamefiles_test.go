@@ -481,3 +481,17 @@ func TestKeptVersionsAreEncryptedWithAVault(t *testing.T) {
 		t.Errorf("legacy plain version: %q %v", got, err)
 	}
 }
+
+func TestNormalizeRequires(t *testing.T) {
+	ok := Spec{ID: "settings", Path: "/data/a.ini", Requires: "manual_settings=true"}
+	if _, err := Normalize([]Spec{ok}); err != nil {
+		t.Fatalf("a valid requires was refused: %v", err)
+	}
+	for _, bad := range []string{"manual_settings", "=true", "Manual=true", "a=b c", "a=", "a=true;rm"} {
+		s := ok
+		s.Requires = bad
+		if _, err := Normalize([]Spec{s}); err == nil {
+			t.Errorf("requires %q was accepted", bad)
+		}
+	}
+}
