@@ -1700,3 +1700,17 @@ func TestExtraEnvOption(t *testing.T) {
 		}
 	}
 }
+
+// The catalogue carries each module's accent colour so the Games page can colour its cards.
+func TestCatalogueCarriesTheModuleAccent(t *testing.T) {
+	m, _ := newManager(t)
+	for _, mi := range m.Catalogue() {
+		if mi.ID == "palworld" {
+			if mi.Accent != "#c084fc" {
+				t.Fatalf("palworld accent = %q, want #c084fc", mi.Accent)
+			}
+			return
+		}
+	}
+	t.Skip("palworld is not in this fixture's catalogue")
+}

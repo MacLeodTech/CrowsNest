@@ -10,7 +10,6 @@
 
 <main class="shell">
   <section class="page-head">
-    <p class="eyebrow"><i class="beacon"></i>// account</p>
     <h1>{{.Username}}</h1>
     <p class="hero-sub">Your name, your signed-in devices and your sign-in security.</p>
   </section>
@@ -18,7 +17,7 @@
   <p id="mfa-required" class="banner" role="alert" hidden>An authenticator app is required for your account. Set one up below; the rest of the dashboard opens once it is on.</p>
 
   <section id="profile" class="pane-form">
-    <h2 class="section-title">// display name</h2>
+    <h2 class="section-title">display name</h2>
     <form id="profile-form" autocomplete="off">
       <label class="field">Shown at the top of the page <small>Only for display: you still sign in as <b>{{.Username}}</b>, and the activity log uses that name.</small>
         <input type="text" name="display_name" maxlength="40" value="{{.DisplayName}}" placeholder="{{.Username}}"></label>
@@ -27,7 +26,7 @@
   </section>
 
   <section id="sessions" class="pane-form">
-    <h2 class="section-title">// signed-in devices</h2>
+    <h2 class="section-title">signed-in devices</h2>
     <p id="signin-notice" class="banner" role="status" hidden><span id="signin-notice-text"></span> <button type="button" class="btn btn-ghost" id="signin-notice-dismiss">That was me</button></p>
     <p id="sessions-note" class="hero-sub"></p>
     <ul id="sessions-list" class="session-list"></ul>
@@ -39,7 +38,7 @@
   </section>
 
   <section id="mentions" class="pane-form" hidden>
-    <h2 class="section-title">// discord pings</h2>
+    <h2 class="section-title">discord pings</h2>
     <form id="mentions-form" autocomplete="off">
       <p class="hero-sub">Get an <code>@mention</code> in the server's Discord channel when one of these games starts, stops, crashes or is stopped for being idle. Player joins and leaves never ping.</p>
       <label class="field">Your Discord user id <small>Discord, Settings, Advanced, turn on Developer Mode, then right-click your name and Copy User ID. Leave empty to turn pings off.</small>
@@ -49,8 +48,13 @@
     </form>
   </section>
 
+  <section id="password-none" class="pane-form" hidden>
+    <h2 class="section-title">password</h2>
+    <p class="banner" role="status"><svg class="icon"><use href="#i-info"/></svg><span>This account has no password. You sign in with Google, which is fine. A password is only needed for changes that ask for one (allowing a game, deleting data, adding a passkey). The page cannot set a first one: on the server, run <code>crowsnest set-password {{.Username}}</code>.</span></p>
+  </section>
+
   <section id="password" class="pane-form" hidden>
-    <h2 class="section-title">// password</h2>
+    <h2 class="section-title">password</h2>
     <p class="hero-sub">Changing it signs your other devices out. This one stays signed in.</p>
     <form id="password-form" autocomplete="off">
       <label class="field">Current password <input type="password" name="current" maxlength="72" autocomplete="current-password" required></label>
@@ -62,7 +66,7 @@
   </section>
 
   <section id="passkeys" class="pane-form" hidden>
-    <h2 class="section-title">// passkeys</h2>
+    <h2 class="section-title">passkeys</h2>
     <p class="hero-sub">Sign in with your fingerprint, face, PIN or a security key instead of a password. A passkey counts as both steps, so it skips the authenticator-app code.</p>
     <ul id="passkey-list" class="plain-list"></ul>
     <form id="passkey-add" autocomplete="off">
@@ -75,7 +79,7 @@
   </section>
 
   <section id="totp" class="pane-form" hidden>
-    <h2 class="section-title">// authenticator app</h2>
+    <h2 class="section-title">authenticator app</h2>
     <p id="totp-state" class="hero-sub"></p>
     <p id="totp-nopw" class="banner" role="status" hidden><svg class="icon"><use href="#i-info"/></svg><span>An authenticator app protects password sign-in. Your account has no password (you sign in with Google, which has its own protections).</span></p>
 

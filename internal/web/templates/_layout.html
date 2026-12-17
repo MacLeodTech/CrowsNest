@@ -27,6 +27,12 @@
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.3-7.5 9.5-4.4-1.2-7.5-4.9-7.5-9.5V6z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.5v10L12 21.5 3.5 17V7zM3.5 7L12 11.5 20.5 7M12 11.5v10"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </svg>
@@ -35,28 +41,32 @@
 
 {{define "topbar"}}
 <header class="topbar">
-  <a class="brand" href="/">
+  <a id="dashboard-btn" class="brand" href="/"{{if eq .Page "dashboard"}} aria-current="page"{{end}} title="Dashboard">
     <img src="{{asset "brand.png"}}" alt="" width="38" height="38">
     <span class="brand-text"><strong>CrowsNest</strong><small>// {{if eq .Page "games"}}shipyard{{else if eq .Page "settings"}}settings{{else if eq .Page "account"}}account{{else}}lookout console{{end}}</small></span>
   </a>
   <button id="nav-toggle" class="btn btn-ghost nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
   <nav id="main-nav" class="user-bar" aria-label="Main">
     {{if .IsAdmin}}
-    <a id="dashboard-btn" class="btn btn-ghost nav-link" href="/"{{if eq .Page "dashboard"}} aria-current="page"{{end}}><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg><span class="btn-label">Dashboard</span></a>
     <a id="games-btn" class="btn btn-ghost nav-link" href="/games"{{if eq .Page "games"}} aria-current="page"{{end}}><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span class="btn-label">Games</span></a>
     <a id="settings-btn" class="btn btn-ghost nav-link" href="/settings"{{if eq .Page "settings"}} aria-current="page"{{end}}><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><span class="btn-label">Settings</span></a>
     {{end}}
-    <a class="user-chip" href="/account"{{if eq .Page "account"}} aria-current="page"{{end}} title="Your account"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="sr-only">Signed in as </span><b data-username="{{.Username}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}</b></a>
-    <button id="logout-btn" class="btn btn-ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span class="btn-label">Log out</span></button>
+    <details id="account-menu" class="account-menu">
+      <summary class="user-chip"{{if eq .Page "account"}} aria-current="page"{{end}}><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="sr-only">Account menu for </span><b data-username="{{.Username}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}</b><svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+      <div class="account-pop">
+        <a class="btn btn-ghost" href="/account"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="btn-label">Your account</span></a>
+        <button id="logout-btn" class="btn btn-ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span class="btn-label">Log out</span></button>
+      </div>
+    </details>
   </nav>
 </header>
-{{if .NeedsPassword}}<p class="banner banner-pw" role="status"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>Your account has no password yet. Allowing a game asks for one, even if you sign in with Google. <a href="/settings#users">Set one in Settings</a>.</span></p>{{end}}
+{{if .NeedsPassword}}<p class="banner banner-pw" role="status"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>Your account has no password yet, and some changes (allowing a game, deleting data, sign-in settings) ask for one even if you sign in with Google. On the server, run <code>crowsnest set-password {{.Username}}</code>.</span></p>{{end}}
 {{end}}
 
 {{define "chrome"}}
 <div id="confirm-dialog" class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message" hidden>
   <div class="dialog-box">
-    <p class="eyebrow" id="confirm-eyebrow">// confirm</p>
+    <p class="eyebrow" id="confirm-eyebrow">Confirm</p>
     <h3 id="confirm-title">Are you sure?</h3>
     <p id="confirm-message"></p>
     <input id="confirm-password" class="dialog-password" type="password" autocomplete="current-password" placeholder="Your password" aria-label="Your password" hidden>

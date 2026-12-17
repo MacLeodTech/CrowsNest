@@ -9,6 +9,9 @@
 {{template "topbar" .}}
 
 <main class="shell">
+  <div id="alerts" class="alerts">
+    <button id="alerts-toggle" class="btn btn-ghost alerts-toggle" type="button" aria-expanded="false" aria-controls="alerts-list" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span id="alerts-count"></span></button>
+    <div id="alerts-list" class="alerts-list">
   <div id="docker-banner" class="banner" role="alert" hidden>
     <svg class="icon"><use href="#i-alert"/></svg>
     <span>Can't reach Docker. Status below may be out of date and starting or stopping games won't work until it's back.</span>
@@ -25,28 +28,29 @@
     <svg class="icon"><use href="#i-alert"/></svg>
     <span>The offsite backup copy has a problem or has stopped reporting, so your backups may not be leaving this machine. <b id="offsite-detail"></b> See <code>docker compose logs crowsnest-offsite</code>.</span>
   </div>
+    </div>
+  </div>
   <div id="signin-banner" class="banner" role="status" hidden>
     <svg class="icon"><use href="#i-alert"/></svg>
     <span>New sign-in on your account: <b id="signin-banner-detail"></b>. If it was not you, <a href="/account">sign it out and change your password</a>.</span>
     <button id="signin-banner-dismiss" class="btn btn-ghost" type="button">Dismiss</button>
   </div>
-  <section class="hero" id="fleet" aria-live="polite">
-    <div class="hero-body">
-      <p class="eyebrow"><i class="beacon"></i>// fleet status</p>
+  <section class="strip" id="fleet" aria-live="polite">
+    <div class="strip-body">
+      <p class="eyebrow"><i class="beacon"></i>fleet status</p>
       <h1 id="fleet-title">Scanning the horizon…</h1>
-      <p class="hero-sub" id="fleet-sub"></p>
-      <dl class="hero-stats">
+      <p class="strip-sub" id="fleet-sub"></p>
+      <dl class="strip-stats">
         <div><dt>Vessels</dt><dd id="stat-vessels">–</dd></div>
         <div><dt>Under way</dt><dd id="stat-active">–</dd></div>
         <div><dt>Crew</dt><dd id="stat-crew">–</dd></div>
       </dl>
     </div>
-    <img class="hero-art" src="{{asset "emblem.webp"}}" alt="CrowsNest: game server launcher and controller" width="280" height="320">
+    <img class="strip-art" src="{{asset "emblem.webp"}}" alt="CrowsNest: game server launcher and controller" width="280" height="320">
+    <div class="host" id="host-panel" role="group" aria-label="Host health" hidden></div>
   </section>
 
-  <section class="host" id="host-panel" aria-label="Host health" hidden></section>
-
-  <h2 class="section-title">// vessels</h2>
+  <h2 class="section-title">vessels</h2>
   <div id="games" class="games">
     {{range .Games}}
     <article class="game-card" data-id="{{.ID}}" data-game="{{.ID}}" data-name="{{.DisplayName}}" data-status="{{.Status}}"{{with .Accent}} data-accent="{{.}}"{{end}}>
@@ -203,15 +207,20 @@
     {{end}}
   </div>
 
-  <h2 class="section-title">// logbook</h2>
+  <h2 class="section-title">logbook</h2>
   <section class="logbook" id="logbook" aria-label="Recent activity and playtime">
     <ul id="activity-list" class="activity-list"><li class="empty">Nothing logged yet.</li></ul>
     <div id="playtime-wrap" class="playtime" hidden>
-      <h3 class="eyebrow">// time aboard</h3>
+      <h3 class="eyebrow">time aboard</h3>
       <table id="playtime-table"><tbody></tbody></table>
+      <details id="hidden-players" class="hidden-players" hidden>
+        <summary id="hidden-players-summary">Hidden players</summary>
+        <p class="hint">Left out of time aboard, play stats and the logbook's join and leave lines. The audit log still has them.</p>
+        <ul id="hidden-players-list"></ul>
+      </details>
     </div>
     <div id="stats-wrap" class="stats" hidden>
-      <h3 class="eyebrow">// by the numbers</h3>
+      <h3 class="eyebrow">by the numbers</h3>
       <div class="stats-range" role="group" aria-label="Period">
         <button type="button" class="stats-days" data-days="7">7 days</button>
         <button type="button" class="stats-days" data-days="30" aria-pressed="true">30 days</button>
@@ -224,7 +233,7 @@
 
 <div id="conflict-dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="conflict-title" hidden>
   <div class="dialog-box">
-    <p class="eyebrow">// one ship at a time</p>
+    <p class="eyebrow">one ship at a time</p>
     <h3 id="conflict-title">Another vessel is at sea</h3>
     <p id="conflict-message"></p>
     <fieldset id="conflict-choices" class="dialog-choices" hidden>

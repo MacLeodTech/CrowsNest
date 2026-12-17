@@ -1,6 +1,7 @@
 package history
 
 import (
+	"slices"
 	"sort"
 	"time"
 )
@@ -81,7 +82,7 @@ func (s *Store) Stats(days int, loc *time.Location, allow func(game string) bool
 	since := today.AddDate(0, 0, -(days - 1))
 
 	s.mu.Lock()
-	spans := s.spans(now)
+	spans := slices.DeleteFunc(s.spans(now), func(sp span) bool { return s.hidden[sp.player] })
 	crashes := map[string]int{}
 	joins := map[string]int{}
 	for _, e := range s.events {
@@ -92,7 +93,9 @@ func (s *Store) Stats(days int, loc *time.Location, allow func(game string) bool
 		case KindCrash:
 			crashes[e.Game]++
 		case KindJoin:
-			joins[e.Game]++
+			if !s.hidden[e.Actor] {
+				joins[e.Game]++
+			}
 		}
 	}
 	s.mu.Unlock()

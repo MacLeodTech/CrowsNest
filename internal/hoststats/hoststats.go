@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"io"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -26,13 +27,14 @@ type Snapshot struct {
 	MemTotal     uint64  `json:"mem_total"`
 	MemAvailable uint64  `json:"mem_available"`
 	Load1        float64 `json:"load1"`
+	Cores        int     `json:"cores"` // logical CPUs, so load1/cores is how busy the CPU is
 	Disks        []Disk  `json:"disks"`
 }
 
 // Read samples the host. Paths that don't exist are skipped, and several
 // paths on one filesystem are reported once (the first listed).
 func Read(paths []string) Snapshot {
-	var s Snapshot
+	s := Snapshot{Cores: runtime.NumCPU()}
 	if f, err := os.Open("/proc/meminfo"); err == nil {
 		s.MemTotal, s.MemAvailable = parseMeminfo(f)
 		_ = f.Close()

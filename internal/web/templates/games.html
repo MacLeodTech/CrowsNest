@@ -10,21 +10,28 @@
 
 <main class="shell">
   <section class="page-head">
-    <p class="eyebrow"><i class="beacon"></i>// shipyard</p>
     <h1>Games</h1>
-    <p class="hero-sub">Add a game server, change its settings, or take it out of service. Nothing is created until you press Enable, and everything is checked against the operator's policy first. <a href="/settings#policy">View or change the policy</a>.</p>
+    <p class="hero-sub">Your game servers, and the place to add or retire one. Everything is checked against the safety policy first. <a href="/settings#safety">View the policy</a>.</p>
   </section>
+
+  <div class="page-tabs" role="tablist" aria-label="Games">
+    <button class="page-tab" role="tab" type="button" id="tab-fleet" data-tab="fleet" aria-controls="panel-fleet" aria-selected="true">Your fleet <span class="page-tab-count" id="fleet-count"></span></button>
+    <button class="page-tab" role="tab" type="button" id="tab-add" data-tab="add" aria-controls="panel-add" aria-selected="false">Add a game</button>
+    <button class="page-tab" role="tab" type="button" id="tab-modules" data-tab="modules" aria-controls="panel-modules" aria-selected="false" hidden>Game modules</button>
+  </div>
 
   <p id="games-off" class="banner" role="alert" hidden>
     <svg class="icon"><use href="#i-alert"/></svg>
     <span>Enabling games from the dashboard is not configured (managed.dir in config.yaml).</span>
   </p>
 
-  <h2 class="section-title">// your fleet</h2>
+  <div id="panel-fleet" class="tab-panel" role="tabpanel" aria-labelledby="tab-fleet">
   <div id="fleet" class="fleet" aria-live="polite"></div>
+  </div>
 
+  <div id="panel-modules" class="tab-panel" role="tabpanel" aria-labelledby="tab-modules" hidden>
   <section id="sources" class="sources" hidden>
-    <h2 class="section-title">// game modules from a source</h2>
+    <h2 class="section-title">game modules from a source</h2>
     <p class="hero-sub">Install a module published by someone you trust. It must be signed by one of the keys the operator listed in <code>config.yaml</code> . Installing a module grants it nothing: a game from it still has to fit the policy.</p>
     <h3>Trusted keys</h3>
     <p class="hero-sub">Listed in <code>config.yaml</code> (<code>managed.trusted_keys</code>); the dashboard cannot change them. To rotate a key, add the new one next to the old, have the publisher sign again, update each module here, then remove the old key from <code>config.yaml</code>.</p>
@@ -70,10 +77,10 @@
     </div>
     <ul id="source-installed" class="session-list"></ul>
   </section>
+  </div>
 
+  <div id="panel-add" class="tab-panel" role="tabpanel" aria-labelledby="tab-add" hidden>
   <div id="setup-section">
-  <h2 class="section-title">// add a game</h2>
-
   <h3 class="step-title"><span class="step-num">1</span> Choose a game</h3>
   <p class="hero-sub">In a hurry? <b>Add with defaults</b> under a game sets it up with its standard ports and passwords made up for you. Or pick a game to name it and choose its settings.</p>
   <div id="catalogue" class="catalogue" role="radiogroup" aria-label="Game"></div>
@@ -111,7 +118,7 @@
     </div>
 
     <aside class="summary" id="summary" aria-live="polite">
-      <p class="eyebrow">// what will be created</p>
+      <p class="eyebrow">What will be created</p>
       <h3 id="sum-title">Pick a game</h3>
       <p id="sum-status" class="sum-status"></p>
       <dl class="sum-list" id="sum-list"></dl>
@@ -149,7 +156,7 @@
   </form>
 
   <section id="progress" class="progress-card" hidden aria-live="polite">
-    <p class="eyebrow">// under way</p>
+    <p class="eyebrow">Setting up</p>
     <h3 id="progress-title">Setting up…</h3>
     <ol class="steps" id="progress-steps">
       <li data-step="record" class="done">Saved and permitted by the guard</li>
@@ -164,6 +171,7 @@
       <a id="progress-done" class="btn btn-primary" href="/" hidden>Open the dashboard</a>
     </div>
   </section>
+  </div>
   </div>
 </main>
 

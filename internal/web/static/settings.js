@@ -5,16 +5,50 @@ const $ = (id) => document.getElementById(id);
 // ---------- navigation ----------
 const loaded = {};
 const loaders = {};
+// Game policy and Game modules share one pane ("safety"); the old #policy and #modules links still work.
+const ALIAS = { policy: "safety", modules: "safety" };
+const PANE_LOADERS = { safety: ["policy", "modules"] };
 function showPane() {
-  const want = (location.hash || "#general").slice(1);
+  const raw = (location.hash || "#general").slice(1);
+  const want = ALIAS[raw] || raw;
   const name = document.querySelector(`.settings-pane[data-pane="${want}"]`) ? want : "general";
   document.querySelectorAll(".settings-pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
   document.querySelectorAll(".settings-nav a").forEach((a) => {
     if (a.dataset.pane === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  if (!loaded[name] && loaders[name]) { loaded[name] = true; loaders[name](); }
+  (PANE_LOADERS[name] || [name]).forEach((l) => {
+    if (!loaded[l] && loaders[l]) { loaded[l] = true; loaders[l](); }
+  });
+  if (raw === "modules") $("safety-modules").scrollIntoView({ block: "start" });
 }
 window.addEventListener("hashchange", showPane);
+
+// "Find a setting": filters the sidebar by section name and keywords; Enter opens the first match.
+(() => {
+  const box = $("settings-search");
+  const links = [...document.querySelectorAll(".settings-nav a")];
+  const groups = [...document.querySelectorAll(".settings-nav .nav-group")];
+  const apply = () => {
+    const words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    links.forEach((a) => {
+      const hay = `${a.textContent} ${a.dataset.keywords || ""}`.toLowerCase();
+      a.hidden = !words.every((w) => hay.includes(w));
+      if (!a.hidden) shown++;
+    });
+    groups.forEach((g) => { // a group heading stays only while one of its links does
+      let n = g.nextElementSibling, any = false;
+      while (n && n.tagName === "A") { if (!n.hidden) any = true; n = n.nextElementSibling; }
+      g.hidden = !any;
+    });
+    $("settings-search-none").hidden = shown > 0 || words.length === 0;
+  };
+  box.addEventListener("input", apply);
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); const first = links.find((a) => !a.hidden); if (first) first.click(); }
+    if (e.key === "Escape") { box.value = ""; apply(); }
+  });
+})();
 
 // ---------- General ----------
 loaders.general = () => {
@@ -23,6 +57,7 @@ loaders.general = () => {
   const fields = ["idle_enabled", "idle_minutes", "night_enabled", "night_start_hour",
     "night_end_hour", "max_active_games", "raw_console", "require_admin_mfa", "require_player_mfa"];
   const input = (n) => form.elements[n];
+  let collectPerGame = null; // set once the games are known; null when there are none
   (async () => {
     const res = await callAPI("/api/settings");
     if (!res.ok) { toast(await errorText(res, "Loading settings"), "error"); return; }
@@ -30,7 +65,7 @@ loaders.general = () => {
     fields.forEach((n) => {
       if (input(n).type === "checkbox") input(n).checked = !!v[n]; else input(n).value = v[n];
     });
-    renderPerGame(v);
+    collectPerGame = renderPerGame(v);
     // tz is for display only; the body sent back is built from fields alone.
     if (v.tz) {
       $("night-tz").textContent = `Hours are in the server's time zone, ${v.tz}.`;
@@ -43,6 +78,7 @@ loaders.general = () => {
     fields.forEach((n) => {
       body[n] = input(n).type === "checkbox" ? input(n).checked : parseInt(input(n).value, 10);
     });
+    if (collectPerGame) body.per_game = collectPerGame();
     const res = await callAPI("/api/settings", { method: "PUT", body: JSON.stringify(body) });
     if (!res.ok) { errorEl.textContent = await errorText(res); errorEl.hidden = false; return; }
     errorEl.hidden = true;
@@ -109,23 +145,25 @@ loaders.schedule = async () => {
 };
 
 // ---------- Per-game overrides (General pane) ----------
-// One row per game; an empty box means "no override". The whole per_game map
-// is sent on save, with null for games left entirely empty.
+// One row per game; an empty box means "no override". The whole per_game map is sent with the General save, with
+// null for games left entirely empty. Returns the function that reads the boxes, or null when there are no games.
 function renderPerGame(v) {
-  const form = $("pergame-form");
   const list = $("pergame-list");
-  const errorEl = $("pergame-error");
   const games = v.games || [];
-  if (!games.length) return;
-  form.hidden = false;
+  if (!games.length) return null;
+  $("pergame-box").hidden = false;
+  list.replaceChildren();
   const per = v.per_game || {};
-  const numberField = (label, name, max, value, hint) => {
+  // The default goes in the label, not the placeholder: a placeholder is clipped in a narrow box.
+  const numberField = (label, name, max, value, def) => {
     const l = document.createElement("label");
     l.className = "field";
     l.append(label);
+    const note = document.createElement("small");
+    note.textContent = def;
+    l.append(note);
     const i = document.createElement("input");
     i.type = "number"; i.name = name; i.min = name === "idle_minutes" ? "1" : "0"; i.max = String(max);
-    i.placeholder = hint;
     if (value != null) i.value = value;
     l.append(i);
     return l;
@@ -140,25 +178,27 @@ function renderPerGame(v) {
     const row = document.createElement("div");
     row.className = "setting-row";
     row.append(
-      numberField("Idle minutes", "idle_minutes", 1440, o.idle_minutes, `${v.idle_minutes} (global)`),
+      numberField("Idle minutes", "idle_minutes", 1440, o.idle_minutes, `default ${v.idle_minutes}`),
       numberField("Restart wait (seconds)", "restart_cooldown_seconds", 3600, o.restart_cooldown_seconds,
-        `${g.restart_cooldown_seconds} (game default)`),
+        `default ${g.restart_cooldown_seconds}`),
     );
     const night = document.createElement("label");
     night.className = "field";
     night.append("Overnight shutdown");
+    const note = document.createElement("small");
+    note.textContent = `default ${g.night_shutdown ? "included" : "left running"}`;
+    night.append(note);
     const sel = document.createElement("select");
     sel.name = "night_shutdown";
-    [["", `Default (${g.night_shutdown ? "included" : "left running"})`], ["true", "Included"], ["false", "Left running"]]
-      .forEach(([val, text]) => { const op = new Option(text, val); sel.append(op); });
+    [["", "Use the default"], ["true", "Included"], ["false", "Left running"]]
+      .forEach(([val, text]) => sel.append(new Option(text, val)));
     sel.value = o.night_shutdown == null ? "" : String(o.night_shutdown);
     night.append(sel);
     row.append(night);
     fs.append(lg, row);
     list.append(fs);
   });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  return () => {
     const per_game = {};
     list.querySelectorAll("fieldset").forEach((fs) => {
       const int = (n) => { const x = fs.querySelector(`[name=${n}]`).value; return x === "" ? null : parseInt(x, 10); };
@@ -167,11 +207,8 @@ function renderPerGame(v) {
         night_shutdown: ns === "" ? null : ns === "true" };
       per_game[fs.dataset.game] = Object.values(g).every((x) => x === null) ? null : g;
     });
-    const res = await callAPI("/api/settings", { method: "PUT", body: JSON.stringify({ per_game }) });
-    if (!res.ok) { errorEl.textContent = await errorText(res); errorEl.hidden = false; return; }
-    errorEl.hidden = true;
-    toast("Per-game settings saved.", "ok");
-  });
+    return per_game;
+  };
 }
 
 // ---------- Audit log ----------
@@ -271,7 +308,7 @@ loaders.users = () => {
 
   // Changes that decide who can sign in as whom ask for the admin's own password again.
   const askPassword = (title, message, confirmLabel) =>
-    confirmAction({ eyebrow: "// crew list", title, message, confirmLabel, danger: true, askPassword: true });
+    confirmAction({ eyebrow: "Users", title, message, confirmLabel, danger: true, askPassword: true });
 
   const resetForm = () => {
     editing = null;
@@ -513,7 +550,7 @@ loaders.signin = () => {
     const f = form.elements;
     if (!f.password.value) { showError("Enter your password to remove the saved settings."); f.password.focus(); return; }
     const ok = await confirmAction({
-      eyebrow: "// sign-in",
+      eyebrow: "Sign-in",
       title: "Remove the saved settings?",
       message: "Google sign-in goes back to whatever config.yaml and the environment say, which may mean it turns off.",
       confirmLabel: "Remove",
@@ -590,7 +627,7 @@ function initOIDC() {
       actions.append(mk("Edit", () => edit(p)), mk("Remove", async () => {
         const pw = form.elements.password.value;
         if (!pw) { showError(`Enter your password below to remove ${p.name}.`); form.elements.password.focus(); return; }
-        const ok = await confirmAction({ eyebrow: "// sign-in", title: `Remove ${p.name}?`,
+        const ok = await confirmAction({ eyebrow: "Sign-in", title: `Remove ${p.name}?`,
           message: "People linked to it can no longer sign in through it.", confirmLabel: "Remove", danger: true });
         if (!ok) return;
         const r = await send(`/api/auth/oidc/${encodeURIComponent(p.id)}`, "DELETE", { password: pw });
@@ -607,7 +644,7 @@ function initOIDC() {
       const b = await res.json();
       if (b.refused) { showError(b.message); return null; }
       if (b.needs_confirm) {
-        const ok = await confirmAction({ eyebrow: "// sign-in", title: "Lock these people out?",
+        const ok = await confirmAction({ eyebrow: "Sign-in", title: "Lock these people out?",
           message: `${b.message}\n\nLocked out: ${b.locked_out.join(", ")}.` + (b.you_locked_out ? "\n\nThat includes you." : ""),
           confirmLabel: "Go ahead", danger: true });
         if (!ok) return null;
@@ -673,7 +710,7 @@ function initPasswordSwitch() {
       if (body.needs_confirm) {
         const who = body.locked_out.join(", ");
         const ok = await confirmAction({
-          eyebrow: "// sign-in",
+          eyebrow: "Sign-in",
           title: "Lock these people out?",
           message: `${body.message}\n\nLocked out: ${who}.` + (body.you_locked_out ? "\n\nThat includes you: you will be signed out now." : ""),
           confirmLabel: "Turn password sign-in off",

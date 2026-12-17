@@ -79,7 +79,7 @@ function setUpdateAvailable(id, on) {
 async function updateImage(card) {
   const id = card.dataset.id, name = card.dataset.name;
   const ok = await confirmAction({
-    eyebrow: "// refit",
+    eyebrow: "Refit",
     title: `Update ${name}?`,
     message: "This pulls the image again. If it points to a new image, the container is recreated on it (the data folder is kept) and the current image is kept for Roll back on the Games page. Back up first: a world saved by a newer version may not load in an older one.",
     confirmLabel: "Update image",
@@ -139,7 +139,7 @@ function listNames(names) {
 const playersOf = (c) => parseInt(c.dataset.players, 10) || 0;
 const aboard = (n) => (n === 1 ? "1 player aboard" : `${n} players aboard`);
 
-// updateFleet refreshes the hero banner from what the cards currently show.
+// updateFleet refreshes the status strip from what the cards currently show.
 function updateFleet() {
   const cards = [...document.querySelectorAll(".game-card")];
   const active = cards.filter((c) => ["online", "starting"].includes(c.dataset.status));
@@ -615,6 +615,26 @@ poll(() => { fetch("/api/health").catch(() => {}); }, 10 * 60 * 1000);
 
 // Docker reachability: pushed by the live stream, or (while polling) checked
 // every 30s, and straight away whenever the game list fails to load.
+// syncAlerts folds the system banners into one "needs attention" row when more than one is showing, so a bad day
+// does not push the servers off the screen. One banner shows as it is.
+function syncAlerts() {
+  const box = document.getElementById("alerts");
+  const toggle = document.getElementById("alerts-toggle");
+  if (!box || !toggle) return;
+  const live = [...box.querySelectorAll(".banner")].filter((b) => !b.hidden).length;
+  const multi = live > 1;
+  box.classList.toggle("alerts-multi", multi);
+  toggle.hidden = !multi;
+  if (!multi) box.classList.remove("open");
+  toggle.setAttribute("aria-expanded", String(box.classList.contains("open")));
+  document.getElementById("alerts-count").textContent = `${live} things need attention`;
+}
+const alertsToggle = document.getElementById("alerts-toggle");
+if (alertsToggle) alertsToggle.addEventListener("click", () => {
+  document.getElementById("alerts").classList.toggle("open");
+  syncAlerts();
+});
+
 function applyHealth(health) {
   document.getElementById("docker-banner").hidden = health.docker !== false;
   const bb = document.getElementById("backups-banner");
@@ -631,6 +651,7 @@ function applyHealth(health) {
     if (show && ob.hidden) showOffsiteDetail();
     ob.hidden = !show;
   }
+  syncAlerts();
 }
 
 // A sign-in from a browser or system the person had not used before shows until they dismiss it (also on the
@@ -897,7 +918,7 @@ document.querySelectorAll(".game-card").forEach((card) => {
   if (backupNow) backupNow.addEventListener("click", () => backupGame(id, backupNow));
 
   // Paint the initial (server-rendered) status through the same path as
-  // live updates so button states and the hero match from first paint.
+  // live updates so button states and the status strip match from first paint.
   const status = card.dataset.status;
   card.dataset.status = "";
   setStatus(id, status);
@@ -933,6 +954,10 @@ window.addEventListener("beforeunload", () => {
   const table = document.querySelector("#playtime-table tbody");
   if (!list) return;
   const nameOf = (id) => (id && cardFor(id) ? cardFor(id).dataset.name : id || "");
+  const isAdmin = document.body.hasAttribute("data-admin");
+  const LOGBOOK_ROWS = 8; // the newest few; the rest sit behind "Show more" so the stats stay on screen
+  let expanded = false;
+  let events = [];
 
   const describe = (e) => {
     const game = nameOf(e.game);
@@ -962,25 +987,16 @@ window.addEventListener("beforeunload", () => {
     return h > 0 ? `${h}h ${m}m` : `${Math.max(m, 1)}m`;
   };
 
-  async function refreshActivity() {
-    let data;
-    try {
-      const res = await fetch("/api/activity?limit=25");
-      if (!res.ok) return;
-      data = await res.json();
-    } catch (err) {
-      return;
-    }
-    data.events = data.events || [];
-    data.playtime = data.playtime || [];
+  function renderEvents() {
     list.replaceChildren();
-    if (data.events.length === 0) {
+    if (events.length === 0) {
       const li = document.createElement("li");
       li.className = "empty";
       li.textContent = "Nothing logged yet.";
       list.appendChild(li);
+      return;
     }
-    data.events.forEach((e) => {
+    (expanded ? events : events.slice(0, LOGBOOK_ROWS)).forEach((e) => {
       const li = document.createElement("li");
       const time = document.createElement("time");
       time.dateTime = e.t;
@@ -992,6 +1008,32 @@ window.addEventListener("beforeunload", () => {
       li.append(time, span);
       list.appendChild(li);
     });
+    if (events.length > LOGBOOK_ROWS) {
+      const li = document.createElement("li");
+      li.className = "more";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-ghost";
+      b.setAttribute("aria-expanded", String(expanded));
+      b.textContent = expanded ? "Show fewer" : `Show ${events.length - LOGBOOK_ROWS} more`;
+      b.addEventListener("click", () => { expanded = !expanded; renderEvents(); });
+      li.appendChild(b);
+      list.appendChild(li);
+    }
+  }
+
+  async function refreshActivity() {
+    let data;
+    try {
+      const res = await fetch("/api/activity?limit=25");
+      if (!res.ok) return;
+      data = await res.json();
+    } catch (err) {
+      return;
+    }
+    events = data.events || [];
+    data.playtime = data.playtime || [];
+    renderEvents();
 
     table.replaceChildren();
     wrap.hidden = data.playtime.length === 0;
@@ -1002,10 +1044,67 @@ window.addEventListener("beforeunload", () => {
       const b = document.createElement("td");
       b.textContent = duration(p.seconds);
       tr.append(a, b);
+      if (isAdmin) {
+        const c = document.createElement("td");
+        const hide = document.createElement("button");
+        hide.type = "button";
+        hide.className = "btn btn-ghost row-hide";
+        hide.textContent = "Hide";
+        hide.setAttribute("aria-label", `Hide ${p.player} from time aboard and play stats`);
+        hide.addEventListener("click", () => hidePlayer(p.player));
+        c.appendChild(hide);
+        tr.appendChild(c);
+      }
       table.appendChild(tr);
     });
   }
+  // Hidden players (admins): left out of time aboard, play stats and the join and leave lines. Nothing is deleted.
+  const hiddenBox = document.getElementById("hidden-players");
+  const hiddenList = document.getElementById("hidden-players-list");
+  async function refreshHidden() {
+    if (!isAdmin || !hiddenBox) return;
+    let names;
+    try {
+      const res = await fetch("/api/players/hidden");
+      if (!res.ok) return;
+      names = (await res.json()).players || [];
+    } catch (err) {
+      return;
+    }
+    hiddenBox.hidden = names.length === 0;
+    document.getElementById("hidden-players-summary").textContent = `Hidden players (${names.length})`;
+    hiddenList.replaceChildren(...names.map((n) => {
+      const li = document.createElement("li");
+      const span = document.createElement("span");
+      span.textContent = n;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-ghost";
+      b.textContent = "Show again";
+      b.setAttribute("aria-label", `Show ${n} again`);
+      b.addEventListener("click", () => setHidden(n, false));
+      li.append(span, b);
+      return li;
+    }));
+  }
+  async function setHidden(player, hide) {
+    const res = await callAPI(`/api/players/${hide ? "hide" : "show"}`, { method: "POST", body: JSON.stringify({ player }) });
+    if (!(await checkOK(res, hide ? "Hiding the player" : "Showing the player"))) return;
+    toast(hide ? `${player} hidden.` : `${player} shown again.`, "ok");
+    refreshActivity();
+    refreshHidden();
+    if (window.refreshStats) window.refreshStats();
+  }
+  async function hidePlayer(player) {
+    const ok = await confirmAction({
+      eyebrow: "Time aboard", title: `Hide ${player}?`,
+      message: "They no longer appear in time aboard, play stats or the logbook's join and leave lines. Nothing is deleted: the audit log keeps every event, and you can show them again from Hidden players.",
+      confirmLabel: "Hide",
+    });
+    if (ok) setHidden(player, true);
+  }
   refreshActivity();
+  refreshHidden();
   poll(refreshActivity, 30000);
   window.refreshActivity = refreshActivity;
 })();
@@ -1092,6 +1191,7 @@ window.addEventListener("beforeunload", () => {
   });
   refreshStats();
   poll(refreshStats, 120000);
+  window.refreshStats = refreshStats;
 })();
 
 
@@ -1100,13 +1200,20 @@ window.addEventListener("beforeunload", () => {
   const panel = document.getElementById("host-panel");
   if (!panel) return;
   const gb = (n) => (n / 1024 ** 3).toFixed(n >= 100 * 1024 ** 3 ? 0 : 1);
-  const item = (label, value, low) => {
+  const item = (label, value, low, fraction) => {
     const el = document.createElement("span");
     if (low) el.className = "low";
     el.append(`${label} `);
     const b = document.createElement("b");
     b.textContent = value;
     el.appendChild(b);
+    if (fraction !== undefined) { // a meter shows how close memory is to the limit games are admitted against
+      const m = document.createElement("meter");
+      m.min = 0; m.max = 1; m.low = 0.75; m.high = 0.9; m.optimum = 0;
+      m.value = Math.min(1, fraction);
+      m.setAttribute("aria-label", `${label} used`);
+      el.appendChild(m);
+    }
     return el;
   };
   async function refreshHost() {
@@ -1121,12 +1228,15 @@ window.addEventListener("beforeunload", () => {
     const items = [];
     if (h.mem_total > 0) {
       const used = h.mem_total - h.mem_available;
-      items.push(item("memory", `${gb(used)} / ${gb(h.mem_total)} GB`, used / h.mem_total > 0.92));
+      items.push(item("Memory", `${gb(used)} / ${gb(h.mem_total)} GB`, used / h.mem_total > 0.92, used / h.mem_total));
     }
-    if (h.load1 > 0) items.push(item("load", h.load1.toFixed(2), false));
+    if (h.cores > 0 && h.load1 >= 0) { // load average per core: 100% means every core is fully used
+      const busy = h.load1 / h.cores;
+      items.push(item("CPU", `${Math.round(busy * 100)}% busy`, busy > 0.9, busy));
+    }
     (h.disks || []).forEach((d) => {
       if (d.total === 0) return;
-      items.push(item(`disk ${d.path}`, `${gb(d.free)} GB free`, d.free / d.total < 0.1));
+      items.push(item(`Disk ${d.path}`, `${gb(d.free)} GB free`, d.free / d.total < 0.1));
     });
     panel.replaceChildren(...items);
     panel.hidden = items.length === 0;
@@ -1182,7 +1292,7 @@ async function restoreGame(id, file, btn) {
       "A fresh backup of the current world is taken first. Players will be disconnected. Enter your password to confirm.",
     confirmLabel: "Restore",
     danger: true,
-    eyebrow: "// restore",
+    eyebrow: "Restore",
     askPassword: true,
   });
   if (!password) return;
@@ -1199,7 +1309,7 @@ async function restoreGame(id, file, btn) {
       message: "Its current world cannot be backed up while it is stopped, so restoring replaces it with no way back. Restore anyway?",
       confirmLabel: "Restore without a backup",
       danger: true,
-      eyebrow: "// restore",
+      eyebrow: "Restore",
     });
     if (!again) { btn.disabled = false; return; }
     res = await send(true);
@@ -1242,7 +1352,7 @@ async function consoleCall(id, kind, payload, label) {
 function confirmDanger(card, action, detail) {
   if (!action.danger) return Promise.resolve(true);
   return confirmAction({
-    eyebrow: "// console",
+    eyebrow: "Console",
     title: `${action.label} on ${card.dataset.name}?`,
     message: detail ? `This runs “${action.label} ${detail}” on the game server.` : `This runs “${action.label}” on the game server.`,
     confirmLabel: action.label,
@@ -1830,7 +1940,7 @@ async function saveFile(id, card, restart) {
     title: restart ? `Save ${f.label} and restart ${name}?` : `Save ${f.label} on ${name}?`,
     message: (restart ? `${name} stops (it is saved first) and starts again, so anyone playing is disconnected. ` : "") + `${d.added} line(s) added or changed, ${d.removed} removed or changed. The old version is kept so you can load it again. Enter your password to confirm.`,
     confirmLabel: restart ? "Save and restart" : "Save",
-    eyebrow: "// files",
+    eyebrow: "Files",
     askPassword: true,
   });
   if (!password) return;

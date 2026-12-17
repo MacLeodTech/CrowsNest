@@ -75,6 +75,11 @@ type Store struct {
 	ptTotal map[ptKey]time.Duration
 	ptOpen  map[ptKey]time.Time
 
+	// hidden is the set of players the dashboard leaves out of time aboard, play stats and the join and leave
+	// lines (see hidden.go). The log itself is untouched.
+	hidden     map[string]bool
+	hiddenPath string
+
 	// Now overrides time.Now (tests).
 	Now func() time.Time
 }
@@ -180,7 +185,7 @@ func (s *Store) RecentAllowed(limit int, game string, allow func(game string) bo
 	out := []Event{}
 	for i := len(s.events) - 1; i >= 0 && len(out) < limit; i-- {
 		e := s.events[i]
-		if (game == "" || e.Game == game) && !slices.Contains(kinds, e.Kind) && (e.Game == "" || allow(e.Game)) {
+		if (game == "" || e.Game == game) && !slices.Contains(kinds, e.Kind) && (e.Game == "" || allow(e.Game)) && !s.hiddenVisit(e) {
 			out = append(out, e)
 		}
 	}
@@ -320,7 +325,7 @@ func (s *Store) Playtime() []Playtime {
 	}
 	out := make([]Playtime, 0, len(total))
 	for k, d := range total {
-		if d > 0 {
+		if d > 0 && !s.hidden[k.player] {
 			out = append(out, Playtime{Player: k.player, Game: k.game, Seconds: int64(d.Seconds())})
 		}
 	}

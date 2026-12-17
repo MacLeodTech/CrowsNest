@@ -17,6 +17,7 @@ type ModuleInfo struct {
 	Name        string `json:"name"`
 	NeedsImage  bool   `json:"needs_image"` // the module has no image of its own
 	Description string `json:"description,omitempty"`
+	Accent      string `json:"accent,omitempty"` // the module's "#rrggbb" colour, for its cards
 	Image       string `json:"image,omitempty"`
 	// DefaultTag is the tag a game follows unless told otherwise; StableTag is
 	// the image's stable-release tag, when the module knows one.
@@ -84,7 +85,7 @@ func (m *Manager) Catalogue() []ModuleInfo {
 		rt := mf.Runtime
 		mi := ModuleInfo{ID: mf.ID, Name: mf.Name, NeedsImage: mf.Runtime.Image == "",
 			NeedsException: mf.NeedsException(),
-			Description:    mf.Description, Image: mf.Runtime.Image, HasBackup: mf.Backup != nil,
+			Description:    mf.Description, Accent: mf.Accent, Image: mf.Runtime.Image, HasBackup: mf.Backup != nil,
 			DefaultTag: cmp.Or(rt.Tag, "latest"), StableTag: rt.StableTag}
 		for _, p := range mf.Runtime.Ports {
 			mi.Ports = append(mi.Ports, modules.PortSpec(p))

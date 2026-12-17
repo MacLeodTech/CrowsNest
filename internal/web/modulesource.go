@@ -173,7 +173,7 @@ func (a *App) stepUp(w http.ResponseWriter, r *http.Request, password, what stri
 	ok, have, limited := a.Auth.ConfirmPassword(r, session.Username, password)
 	switch {
 	case !have:
-		http.Error(w, "set a password for your account first (Settings, Users): this asks for it, even if you sign in with Google", http.StatusForbidden)
+		http.Error(w, noPasswordMessage(session.Username, "this"), http.StatusForbidden)
 	case limited:
 		http.Error(w, "too many attempts, try again later", http.StatusTooManyRequests)
 	case !ok:
