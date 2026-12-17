@@ -34,13 +34,10 @@ Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11
   is slow; the earlier test stack was torn down on 2026-11-17, so run it on prod during normal play. Also check a
   crash notice (crash detection itself passed on 2026-11-18).
 
-### UI streamline: where we left off (2026-12-16)
+### UI streamline: follow-ups (2026-12-17)
 
-Branch `ui-streamline` is pushed (one commit, `6f653aa`) with no PR yet; what landed is in `CHANGELOG.md`.
+Merged in #110 and released as v0.16.39 (live on prod 2026-12-17); what landed is in `CHANGELOG.md`.
 
-- [ ] **Open the PR, let CI run, then look at it on prod** (Games tabs, Game safety pane, the Palworld purple glow,
-  the CPU meter). The Settings General and Game safety panes and the Account page were never seen with real data: the
-  e2e fixture has no settings backend, and its admin has a password.
 - [ ] **Decide: ask for the password once for Safety changes.** Needs a short re-authentication window on the server,
   so each destructive action is easier to approve: needs a `docs/threat-model.md` update and tests. A cheaper option is
   one password field per pane instead of one per form.

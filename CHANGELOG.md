@@ -4,7 +4,7 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
-## Web UI streamline (branch `ui-streamline`, 2026-12-16, not yet merged)
+## Web UI streamline (#110, v0.16.39, 2026-12-17)
 
 - **Dashboard:** compact fleet banner that keeps the grid, glow, emblem and Vessels / Under way / Crew tiles, with a
   bigger emblem. The host panel shows "CPU n% busy" (load per core; `/api/host` gains `cores`) instead of a raw load
@@ -18,6 +18,8 @@ Newest first within each part. Design detail for the modular-games rework is in
   one Game safety pane (`#policy` and `#modules` still work). General has one Save with per-game settings merged in.
 - **Accounts with no password** are told to run `crowsnest set-password <user>` in the banner, on the Account page and
   in every refusal that asks for a password (`TestNoPasswordMessageNamesTheCommand`).
+
+Checked on prod on a phone after release (2026-12-17): looks good.
 
 ## Doctor follow-ups (2026-12-16)
 
