@@ -4,6 +4,7 @@ const { signIn } = require("./helpers");
 test("add a game from the Games page", async ({ page }) => {
   await signIn(page);
   await page.goto("/games");
+  await page.click("#tab-add");
   await page.click("#module-demo");
   await page.fill('input[name="display_name"]', "Family Demo");
   await page.fill('input[name="id"]', "family-demo");
@@ -16,6 +17,7 @@ test("add a game from the Games page", async ({ page }) => {
 test("add a game with defaults: one click, nothing typed", async ({ page }) => {
   await signIn(page);
   await page.goto("/games");
+  await page.click("#tab-add");
   await page.click("#defaults-demo");
   await expect(page.locator("#progress-title")).toContainText("is ready", { timeout: 20_000 });
   await expect(page.locator("#progress-generated")).toContainText("join_password: made-up-pw");
@@ -24,6 +26,7 @@ test("add a game with defaults: one click, nothing typed", async ({ page }) => {
 test("a game that needs a policy exception asks for consent, then shows the host command", async ({ page }) => {
   await signIn(page);
   await page.goto("/games");
+  await page.click("#tab-add");
   await page.click("#module-demo");
   await page.fill('input[name="id"]', "lan-demo");
   await expect(page.locator("#enable")).toBeDisabled();
@@ -41,6 +44,7 @@ test("a game that needs a policy exception asks for consent, then shows the host
 test("a game whose container was deleted offers to download and recreate it", async ({ page }) => {
   await signIn(page);
   await page.goto("/games");
+  await page.click("#tab-add");
   await page.click("#module-demo");
   await page.fill('input[name="display_name"]', "Lost Demo");
   await page.fill('input[name="id"]', "lost-demo");

@@ -18,6 +18,8 @@ async function load() {
   if (!res.ok) { toast(await errorText(res, "Loading your account"), "error"); return; }
   const v = await res.json();
   $("password").hidden = !v.has_password;
+  $("password-none").hidden = v.has_password;
+  $("passkey-add").hidden = !v.has_password; // adding one asks for the password, so a passwordless account sets one first
   $("mfa-required").hidden = !v.mfa_required;
   $("passkeys").hidden = !(v.passkeys_available && window.PublicKeyCredential);
   if (v.passkeys_available) loadPasskeys();
@@ -78,7 +80,7 @@ $("totp-off").addEventListener("click", async () => {
   const f = $("totp-recovery").elements;
   if (!f.password.value || !f.code.value) { showError("Enter your password and a code from your app to turn it off."); return; }
   const ok = await confirmAction({
-    eyebrow: "// account",
+    eyebrow: "Account",
     title: "Turn off the authenticator app?",
     message: "Your account goes back to password-only sign-in.",
     confirmLabel: "Turn it off",
@@ -172,7 +174,7 @@ $("signin-notice-dismiss").addEventListener("click", async () => {
 });
 $("sessions-others").addEventListener("click", () => revoke({ others: true }, "Other devices signed out."));
 $("sessions-all").addEventListener("click", async () => {
-  const ok = await confirmAction({ eyebrow: "// account", title: "Sign out everywhere?",
+  const ok = await confirmAction({ eyebrow: "Account", title: "Sign out everywhere?",
     message: "Every device, including this one, is signed out and must sign in again.", confirmLabel: "Sign out everywhere", danger: true });
   if (ok) revoke({ all: true }, "");
 });

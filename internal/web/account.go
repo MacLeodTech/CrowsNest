@@ -117,7 +117,7 @@ func (a *App) handleTOTPBegin(w http.ResponseWriter, r *http.Request) {
 	}
 	user := actor(r)
 	if !a.Auth.HasPassword(user) {
-		http.Error(w, "an authenticator app protects password sign-in; set a password for your account first (people who sign in with Google use Google's own protections)", http.StatusBadRequest)
+		http.Error(w, "an authenticator app protects password sign-in, and your account has no password (people who sign in with Google use Google's own protections)", http.StatusBadRequest)
 		return
 	}
 	if !a.confirmSelf(w, r, b.Password) {
@@ -283,7 +283,7 @@ func (a *App) confirmSelf(w http.ResponseWriter, r *http.Request, password strin
 	ok, have, limited := a.Auth.ConfirmPassword(r, actor(r), password)
 	switch {
 	case !have:
-		http.Error(w, "set a password for your account first", http.StatusForbidden)
+		http.Error(w, noPasswordMessage(actor(r), "this"), http.StatusForbidden)
 	case limited:
 		http.Error(w, "too many attempts, try again later", http.StatusTooManyRequests)
 	case !ok:
@@ -513,4 +513,12 @@ func describeDevice(ua string) string {
 		return browser
 	}
 	return browser + " on " + system
+}
+
+// noPasswordMessage is the refusal for a change that asks for the admin's own password when the account has none
+// (a Google-only admin). The page cannot set a first password, because setting one asks for the current one, so the
+// message names the host command that can.
+func noPasswordMessage(username, what string) string {
+	return what + " asks for your account's password, and this account has none. On the server, run: crowsnest set-password " + username +
+		" (in Docker: docker compose exec crowsnest crowsnest set-password " + username + ")"
 }

@@ -31,3 +31,9 @@ func TestReadDedupesAndSkipsMissing(t *testing.T) {
 		t.Skip("no /proc/meminfo here")
 	}
 }
+
+func TestReadReportsCores(t *testing.T) {
+	if s := Read(nil); s.Cores < 1 {
+		t.Fatalf("Cores = %d, want at least 1", s.Cores)
+	}
+}

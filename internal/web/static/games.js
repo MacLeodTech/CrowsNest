@@ -8,6 +8,26 @@ const el = (tag, cls, text) => {
   return n;
 };
 
+// ---------- tabs: Your fleet / Add a game / Game modules ----------
+const TABS = ["fleet", "add", "modules"];
+function showTab(name) {
+  if (!TABS.includes(name) || $(`tab-${name}`).hidden) name = "fleet";
+  TABS.forEach((t) => {
+    $(`tab-${t}`).setAttribute("aria-selected", String(t === name));
+    $(`panel-${t}`).hidden = t !== name;
+  });
+}
+document.querySelectorAll(".page-tab").forEach((b) => {
+  b.addEventListener("click", () => showTab(b.dataset.tab));
+  b.addEventListener("keydown", (e) => { // arrow keys move between the visible tabs
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const tabs = [...document.querySelectorAll(".page-tab")].filter((t) => !t.hidden);
+    const next = tabs[(tabs.indexOf(b) + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    next.focus();
+    showTab(next.dataset.tab);
+  });
+});
+
 const form = $("setup");
 let modules = [];
 let games = [];
@@ -28,6 +48,7 @@ const showError = (msg) => { $("form-error").textContent = msg; $("form-error").
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^[^a-z]+/, "").slice(0, 31);
 
 // ---------- fleet ----------
+const ACCENT_RE = /^#[0-9a-f]{6}$/i;
 const shortDigest = (d) => (d || "").replace(/^sha256:/, "").slice(0, 12);
 
 // The image line of a card: the tag it follows and the exact image (digest) it runs.
@@ -101,7 +122,8 @@ function renderFleet(configured) {
   root.replaceChildren();
   games.forEach((g) => {
     const m = moduleById(g.module);
-    const c = fleetCard(g.display_name || g.id, `${m ? m.name : g.module} · added here`, stateBadge(g.state));
+    const c = fleetCard(g.display_name || g.id, [m ? m.name : g.module, g.connect_address].filter(Boolean).join(" · "), stateBadge(g.state));
+    if (m && ACCENT_RE.test(m.accent || "")) c.style.setProperty("--vessel", m.accent); // the same colour as its dashboard card
     c.append(imageLine(g));
     const gl = generatedLine(g);
     if (gl) c.append(gl);
@@ -122,7 +144,7 @@ function renderFleet(configured) {
     upd.addEventListener("click", async () => {
       const name = g.display_name || g.id;
       const ok = await confirmAction({
-        eyebrow: "// refit",
+        eyebrow: "Refit",
         title: failed ? `Retry ${name}?` : `Update ${name}?`,
         message: failed
           ? `The last install did not finish${g.error ? " (" + g.error.slice(-160) + ")" : ""}. This runs it again from the saved settings: it pulls ${g.image || "the image"} and creates the container. Fix the cause first (for example the host policy.yaml, then restart the guard).`
@@ -154,7 +176,7 @@ function renderFleet(configured) {
     back.addEventListener("click", async () => {
       const name = g.display_name || g.id;
       const ok = await confirmAction({
-        eyebrow: "// roll back",
+        eyebrow: "Roll back",
         title: `Roll ${name} back?`,
         message: `The container is recreated on the image it ran before (${shortDigest(g.previous_digest)} instead of ${shortDigest(g.digest)}). The game must be stopped; the data folder is kept, but a world already saved by the newer version may not load in the older one. Rolling back again returns to the current image.`,
         confirmLabel: "Roll back",
@@ -172,7 +194,7 @@ function renderFleet(configured) {
     del.addEventListener("click", async () => {
       const name = g.display_name || g.id;
       const ok = await confirmAction({
-        eyebrow: "// decommission",
+        eyebrow: "Decommission",
         title: `Disable ${name}?`,
         message: "The container is removed and the game leaves the dashboard. Its data folders and backups are kept, so it can be enabled again later. To delete them too, use \u201cDisable and delete…\u201d.",
         confirmLabel: "Disable",
@@ -191,7 +213,15 @@ function renderFleet(configured) {
     form.hidden = true;
     wipe.addEventListener("click", () => { form.hidden = !form.hidden; });
     buildWipeForm(form, g, wipe);
-    row.append(fix, edit, dup, upd, back, del, wipe);
+    // The everyday actions stay on the card; the rare or destructive ones go in the ⋯ menu.
+    const menu = el("details", "card-menu");
+    const mtoggle = el("summary", "btn btn-ghost", "\u22EF");
+    mtoggle.setAttribute("aria-label", `More actions for ${g.display_name || g.id}`);
+    const mlist = el("div", "menu-list");
+    [dup, back, del, wipe].forEach((b) => { b.classList.add("menu-item"); mlist.append(b); });
+    mlist.addEventListener("click", () => { menu.open = false; });
+    menu.append(mtoggle, mlist);
+    row.append(fix, edit, upd, menu);
     c.append(row, form);
     root.append(c);
   });
@@ -200,7 +230,14 @@ function renderFleet(configured) {
       el("span", "tag", "set in files"));
     root.append(c);
   });
-  if (!root.children.length) root.append(el("p", "empty", "No games yet. Choose one below."));
+  if (!root.children.length) {
+    const empty = el("div", "fleet-empty");
+    const go = el("button", "btn btn-primary", "Add your first game");
+    go.type = "button";
+    go.addEventListener("click", () => showTab("add"));
+    empty.append(el("p", "", "No games here yet."), go);
+    root.append(empty);
+  }
 }
 
 async function loadGames() {
@@ -219,6 +256,7 @@ async function loadGames() {
     reportImage(g);
   });
   renderFleet(configured);
+  $("fleet-count").textContent = games.length + configured.length || "";
   if (installId) updateProgress();
   if (games.some((g) => g.state === "installing")) schedulePoll(); else stopPoll();
 }
@@ -245,10 +283,14 @@ function renderCatalogue() {
     if (m.fits !== undefined && m.fits !== null) {
       b.append(el("span", "pick-badge " + (m.fits ? "ok" : "no"), m.fits ? "Allowed by policy" : m.needs_exception ? "Needs a policy exception" : m.bundled && !m.allowed ? "Switch it on below to use it" : "Not allowed by policy"));
     }
+    const added = games.filter((g) => g.module === m.id).length;
+    if (added) b.append(el("span", "pick-meta", `Already in your fleet${added > 1 ? ` (${added})` : ""}. You can add another copy.`));
     if (m.fits && m.fit_id) b.append(el("span", "pick-meta", `Use an id the policy allows, such as ${m.fit_id}.`));
     if (blocked && m.reason) b.append(el("span", "pick-reason", m.reason));
     b.addEventListener("click", () => choose(m.id));
     const wrap = el("div", "pick-wrap");
+    if (ACCENT_RE.test(m.accent || "")) wrap.style.setProperty("--vessel", m.accent);
+    b.prepend(el("span", "pick-mark", (m.name || m.id)[0].toUpperCase()));
     wrap.append(b, defaultsBar(m), allowBar(m));
     root.append(wrap);
   });
@@ -307,7 +349,7 @@ function allowBar(m) {
   box.type = "checkbox";
   box.checked = !!m.allowed;
   box.setAttribute("role", "switch");
-  label.append(box, el("span", "", m.allowed ? "Allowed" : "Not allowed yet"));
+  label.append(box, el("span", "", m.allowed ? "Allowed: the guard accepts this game's ports" : "Not allowed yet: switch on to let the guard accept this game"));
   bar.append(label);
   const ask = el("form", "allow-ask");
   ask.hidden = true;
@@ -368,6 +410,7 @@ function choose(id) {
   form.elements.connect_address.value = "";
   buildForm();
   form.hidden = false;
+  showTab("add");
   $("progress").hidden = true;
   schedulePreview();
   $("setup").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -772,6 +815,7 @@ function startEdit(g) {
   $("enable").textContent = "Save and recreate";
   $("cancel-edit").hidden = false;
   form.hidden = false;
+  showTab("add");
   $("progress").hidden = true;
   schedulePreview();
   form.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -802,6 +846,7 @@ function startCopy(g) {
   $("enable").textContent = "Enable the copy";
   $("cancel-edit").hidden = false;
   form.hidden = false;
+  showTab("add");
   $("progress").hidden = true;
   schedulePreview();
   form.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -832,9 +877,10 @@ function leaveEdit() {
 }
 
 $("cancel-edit").addEventListener("click", () => {
-  if (copying) { form.hidden = true; leaveCopy(); return; }
+  const wasCopy = copying;
   form.hidden = true;
-  leaveEdit();
+  if (wasCopy) leaveCopy(); else leaveEdit();
+  showTab("fleet"); // Cancel goes back to where the edit or copy started
 });
 
 // ---------- modules from a source ----------
@@ -846,6 +892,7 @@ async function loadSources() {
   if (!res.ok) return;
   const v = await res.json();
   $("sources").hidden = !v.enabled;
+  $("tab-modules").hidden = !v.enabled;
   if (!v.enabled) return;
   const keys = $("sources-keys");
   keys.replaceChildren();
@@ -999,6 +1046,7 @@ $("source-install").addEventListener("submit", async (e) => {
   if (mres.status === 404) {
     $("games-off").hidden = false;
     $("setup-section").hidden = true;
+    $("tab-add").hidden = true;
     return;
   }
   if (mres.ok) modules = await mres.json();
@@ -1014,6 +1062,7 @@ function selectFromHash() {
   const m = /^#module-(.+)$/.exec(location.hash);
   if (!m || editing || !moduleById(decodeURIComponent(m[1]))) return;
   const id = decodeURIComponent(m[1]);
+  showTab("add");
   choose(id);
   const card = document.getElementById(`module-${id}`);
   if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1064,3 +1113,8 @@ function buildWipeForm(form, g, toggle) {
     dataL, bakL, id, pw, go, no, err);
   toggle.setAttribute("aria-expanded", "false");
 }
+
+// A ⋯ menu closes when the click lands anywhere else.
+document.addEventListener("click", (e) => {
+  document.querySelectorAll(".card-menu[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+});

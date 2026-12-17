@@ -424,6 +424,9 @@ func serve() error {
 		return fmt.Errorf("open activity log: %w", err)
 	}
 	go activity.RunPruner(ctx)
+	if err := activity.LoadHidden(filepath.Join(filepath.Dir(cfg.Server.SettingsFile), "hidden-players.json")); err != nil {
+		return fmt.Errorf("load hidden players: %w", err)
+	}
 
 	var backupRoot *backup.Root
 	if cfg.Platform.BackupsRoot != "" {

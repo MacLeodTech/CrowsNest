@@ -20,6 +20,8 @@ CSRF token. The dashboard itself uses `GET /api/events`, one stream of state cha
 | `POST` | `/api/games/{id}/switch` | Stop whichever game is running, then start this one |
 | `POST` | `/api/games/{id}/stop` | Stop the game (accepted, runs in the background; status shows `stopping`) |
 | `GET` | `/api/activity` | Recent activity and playtime per player (`?limit=`, `?game=`) |
+| `GET` | `/api/players/hidden` | Players left out of the dashboard's time aboard, play stats and join/leave lines (**admin only**) |
+| `POST` | `/api/players/hide`, `/api/players/show` | `{"player": "name"}`: hide or show a player on the dashboard (**admin only**). Only changes what the dashboard shows; the activity log and audit export keep every event, and each change is recorded |
 | `GET` | `/api/audit` | The full activity log, filtered and paged (**admin only**; `?game=`, `?kind=`, `?actor=`, `?q=`, `?since=`, `?until=`, `?offset=`, `?limit=`) |
 | `GET` | `/metrics` | Prometheus metrics, only when `server.metrics_token_env` is set; bearer token, no session |
 | `GET` | `/api/host` | Host memory, load and disk space |

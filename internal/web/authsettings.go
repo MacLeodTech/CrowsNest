@@ -63,7 +63,7 @@ func (a *App) confirmAdmin(w http.ResponseWriter, r *http.Request, password stri
 	ok, have, limited := a.Auth.ConfirmPassword(r, actor(r), password)
 	switch {
 	case !have:
-		http.Error(w, "set a password for your account first (Settings, Users): changing how people sign in asks for it, even if you sign in with Google", http.StatusForbidden)
+		http.Error(w, noPasswordMessage(actor(r), "changing how people sign in"), http.StatusForbidden)
 	case limited:
 		http.Error(w, "too many attempts, try again later", http.StatusTooManyRequests)
 	case !ok:

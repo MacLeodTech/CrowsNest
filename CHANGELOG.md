@@ -4,6 +4,21 @@ Everything that has landed, moved out of [`roadmap.md`](roadmap.md) so the roadm
 Newest first within each part. Design detail for the modular-games rework is in
 [`docs/modularization-plan.md`](docs/modularization-plan.md).
 
+## Web UI streamline (branch `ui-streamline`, 2026-12-16, not yet merged)
+
+- **Dashboard:** compact fleet banner that keeps the grid, glow, emblem and Vessels / Under way / Crew tiles, with a
+  bigger emblem. The host panel shows "CPU n% busy" (load per core; `/api/host` gains `cores`) instead of a raw load
+  figure. The logbook shows 8 rows with Show more. Admins can hide a player from Time aboard: display only, the audit
+  log keeps every event (`GET /api/players/hidden`, `POST /api/players/hide` and `/show`; package `internal/history`,
+  `hidden.go`). Tests: `TestHiddenPlayersLeaveTheViewsNotTheLog`, `TestHidePlayer_*`, `e2e/tests/logbook.spec.js`.
+- **Games page:** tabs Your fleet / Add a game / Game modules. Fleet cards and picker cards take the module's accent
+  colour (the module list API now returns `accent`); rare actions sit in a menu. Tests: `e2e/tests/navigation.spec.js`,
+  `TestCatalogueCarriesTheModuleAccent`.
+- **Settings:** sidebar grouped Servers / People / Safety with a "Find a setting" box. Game policy and Game modules are
+  one Game safety pane (`#policy` and `#modules` still work). General has one Save with per-game settings merged in.
+- **Accounts with no password** are told to run `crowsnest set-password <user>` in the banner, on the Account page and
+  in every refusal that asks for a password (`TestNoPasswordMessageNamesTheCommand`).
+
 ## Doctor follow-ups (2026-12-16)
 
 - **Prod doctor run:** 0 failures. Cleared the stored password hashes of `jeff` and `scott` (password login is off;

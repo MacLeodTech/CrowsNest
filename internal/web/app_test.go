@@ -1378,8 +1378,8 @@ func TestManagedAllowNeedsThePasswordAgain(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 	h.mux().ServeHTTP(rec, h.req("GET", "/games", nil))
-	if !strings.Contains(rec.Body.String(), "has no password yet") {
-		t.Error("the games page lacks the set-a-password banner")
+	if !strings.Contains(rec.Body.String(), "has no password yet") || !strings.Contains(rec.Body.String(), "crowsnest set-password tester") {
+		t.Error("the games page lacks the set-a-password banner with the command")
 	}
 	h.App.Auth.Sessions.Users = auth.Users{"tester": {Role: auth.RolePlayer, Hash: hash}}
 	if c := do(`{"allowed":true,"password":"s3cret-pw"}`); c != http.StatusForbidden {

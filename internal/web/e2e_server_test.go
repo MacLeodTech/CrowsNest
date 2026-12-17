@@ -9,11 +9,13 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/macleodtech/crowsnest/internal/auth"
 	"github.com/macleodtech/crowsnest/internal/backup"
 	"github.com/macleodtech/crowsnest/internal/dockerctl"
 	"github.com/macleodtech/crowsnest/internal/games"
+	"github.com/macleodtech/crowsnest/internal/history"
 	"github.com/macleodtech/crowsnest/internal/managed"
 	"github.com/macleodtech/crowsnest/internal/restore"
 )
@@ -69,6 +71,28 @@ func TestE2EServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.App.Profiles = prof
+
+	// An activity log with enough history to need "Show more", and a player whose name never resolved (a Steam ID).
+	hist, err := history.Open(filepath.Join(state, "events.jsonl"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Now().Add(-8 * time.Hour)
+	hist.Now = func() time.Time { return clock }
+	for _, ev := range [][3]string{
+		{history.KindStart, "alpha", "admin"}, {history.KindJoin, "alpha", "76561198036869882"}, {history.KindJoin, "alpha", "ann"},
+		{history.KindLeave, "alpha", "ann"}, {history.KindJoin, "alpha", "ann"}, {history.KindLeave, "alpha", "ann"},
+		{history.KindLeave, "alpha", "76561198036869882"}, {history.KindAutoStop, "alpha", ""}, {history.KindStart, "bravo", "admin"},
+		{history.KindJoin, "bravo", "ann"}, {history.KindLeave, "bravo", "ann"}, {history.KindStop, "bravo", "admin"},
+	} {
+		clock = clock.Add(20 * time.Minute)
+		hist.Record(ev[0], ev[1], ev[2], "")
+	}
+	hist.Now = nil
+	if err := hist.LoadHidden(filepath.Join(state, "hidden-players.json")); err != nil {
+		t.Fatal(err)
+	}
+	h.App.History = hist
 
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {

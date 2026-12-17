@@ -190,7 +190,7 @@ func (a *App) handleManagedDisable(w http.ResponseWriter, r *http.Request) {
 		ok, have, limited := a.Auth.ConfirmPassword(r, session.Username, body.Password)
 		switch {
 		case !have:
-			http.Error(w, "set a password for your account first (Settings, Users): deleting data asks for it, even if you sign in with Google", http.StatusForbidden)
+			http.Error(w, noPasswordMessage(session.Username, "deleting data"), http.StatusForbidden)
 			return
 		case limited:
 			http.Error(w, "too many attempts, try again later", http.StatusTooManyRequests)
@@ -350,7 +350,7 @@ func (a *App) handleManagedAllow(w http.ResponseWriter, r *http.Request) {
 		ok, have, limited := a.Auth.ConfirmPassword(r, session.Username, body.Password)
 		switch {
 		case !have:
-			http.Error(w, "set a password for your account first (Settings, Users): widening the guard asks for it, even if you sign in with Google", http.StatusForbidden)
+			http.Error(w, noPasswordMessage(session.Username, "widening the guard"), http.StatusForbidden)
 			return
 		case limited:
 			http.Error(w, "too many attempts, try again later", http.StatusTooManyRequests)

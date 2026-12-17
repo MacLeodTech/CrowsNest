@@ -34,6 +34,24 @@ Palworld, Valheim and Windrose passed their restored-world play-tests on 2026-11
   is slow; the earlier test stack was torn down on 2026-11-17, so run it on prod during normal play. Also check a
   crash notice (crash detection itself passed on 2026-11-18).
 
+### UI streamline: where we left off (2026-12-16)
+
+Branch `ui-streamline` is pushed (one commit, `6f653aa`) with no PR yet; what landed is in `CHANGELOG.md`.
+
+- [ ] **Open the PR, let CI run, then look at it on prod** (Games tabs, Game safety pane, the Palworld purple glow,
+  the CPU meter). The Settings General and Game safety panes and the Account page were never seen with real data: the
+  e2e fixture has no settings backend, and its admin has a password.
+- [ ] **Decide: ask for the password once for Safety changes.** Needs a short re-authentication window on the server,
+  so each destructive action is easier to approve: needs a `docs/threat-model.md` update and tests. A cheaper option is
+  one password field per pane instead of one per form.
+- [ ] **Decide: allow a first password after a fresh Google sign-in.** Today a passwordless account has to run
+  `crowsnest set-password` on the server.
+- [ ] **Steam IDs show instead of names in Time aboard** for some players (backend name resolution; hiding them is the
+  stopgap).
+- [ ] **Optional polish:** a per-row summary on fleet cards (port, memory, image status); Audit log filter by person
+  and action; an unsaved-changes dot in the sidebar (needs the forms to report save success); merging Schedule and
+  Backups into General (overlaps idle and overnight shutdown; low priority).
+
 ### Next: data safety and ops
 
 - [ ] **Host memory pressure (found 2026-12-02).** Palworld is capped at 10 GB on a 15 GB host that also runs dev

@@ -10,15 +10,18 @@
 
 <main class="shell settings-shell">
   <nav class="settings-nav" aria-label="Settings sections">
-    <p class="eyebrow">// settings</p>
-    <a href="#general" data-pane="general"><svg class="icon"><use href="#i-gear"/></svg>General</a>
-    <a href="#users" data-pane="users"><svg class="icon"><use href="#i-users"/></svg>Users</a>
-    <a href="#signin" data-pane="signin"><svg class="icon"><use href="#i-users"/></svg>Sign-in</a>
-    <a href="#schedule" data-pane="schedule"><svg class="icon"><use href="#i-play"/></svg>Schedule</a>
-    <a href="#backups" data-pane="backups"><svg class="icon"><use href="#i-archive"/></svg>Backups</a>
-    <a href="#policy" data-pane="policy"><svg class="icon"><use href="#i-info"/></svg>Game policy</a>
-    <a href="#audit" data-pane="audit"><svg class="icon"><use href="#i-info"/></svg>Audit log</a>
-    <a href="#modules" data-pane="modules"><svg class="icon"><use href="#i-play"/></svg>Game modules</a>
+    <input id="settings-search" class="settings-search" type="search" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off" spellcheck="false">
+    <p class="nav-group">Servers</p>
+    <a href="#general" data-pane="general" data-keywords="idle shutdown overnight capacity per game memory two-step mfa console raw"><svg class="icon"><use href="#i-gear"/></svg>General</a>
+    <a href="#schedule" data-pane="schedule" data-keywords="schedule hours quiet times start stop calendar timer"><svg class="icon"><use href="#i-calendar"/></svg>Schedule</a>
+    <a href="#backups" data-pane="backups" data-keywords="backup restore archive offsite copy"><svg class="icon"><use href="#i-archive"/></svg>Backups</a>
+    <p class="nav-group">People</p>
+    <a href="#users" data-pane="users" data-keywords="users admins roles add invite account access which games"><svg class="icon"><use href="#i-users"/></svg>Users</a>
+    <a href="#signin" data-pane="signin" data-keywords="sign-in login google oidc openid passkey password provider"><svg class="icon"><use href="#i-key"/></svg>Sign-in</a>
+    <p class="nav-group">Safety</p>
+    <a href="#safety" data-pane="safety" data-keywords="policy ports images networks exceptions modules allow games folder digest guard"><svg class="icon"><use href="#i-shield"/></svg>Game safety</a>
+    <a href="#audit" data-pane="audit" data-keywords="audit log events export history who did"><svg class="icon"><use href="#i-list"/></svg>Audit log</a>
+    <p id="settings-search-none" class="settings-help" hidden>Nothing matches. Try a different word.</p>
   </nav>
 
   <div class="settings-content">
@@ -45,20 +48,21 @@
         <label class="field">Servers allowed at once
           <input type="number" name="max_active_games" min="1" max="32" required></label>
 
-        <h3>Updates and console</h3>
+        <div id="pergame-box" hidden>
+          <h3>Per game</h3>
+          <p class="settings-help field-note">Leave a box empty to use the setting above, or the game's own default shown beside the label.</p>
+          <div id="pergame-list"></div>
+        </div>
+
+        <h3>Two-step sign-in</h3>
         <label class="setting-check"><input type="checkbox" name="require_admin_mfa"> Require admins who sign in with a password to set up an authenticator app (they are sent to their Account page until they do)</label>
         <label class="setting-check"><input type="checkbox" name="require_player_mfa"> Require players who sign in with a password to set up an authenticator app too (players linked to Google or another provider are not asked; their provider does the second step)</label>
+
+        <h3>Console</h3>
         <label class="setting-check"><input type="checkbox" name="raw_console"> Allow the raw RCON console for admins (sends any command to the game server)</label>
 
         <p id="settings-error" class="settings-error" role="alert" hidden></p>
         <div class="pane-actions"><button class="btn btn-primary" type="submit">Save</button></div>
-      </form>
-      <form id="pergame-form" class="pane-form" hidden>
-        <h3>Per game</h3>
-        <p class="settings-help field-note">Leave a box empty to use the setting above (or the game's own default, shown as a hint).</p>
-        <div id="pergame-list"></div>
-        <p id="pergame-error" class="settings-error" role="alert" hidden></p>
-        <div class="pane-actions"><button class="btn btn-primary" type="submit">Save per-game settings</button></div>
       </form>
     </section>
 
@@ -181,8 +185,10 @@
       <p id="backups-orphans" class="settings-help field-note" hidden></p>
     </section>
 
-    <section class="settings-pane" data-pane="policy" hidden>
-      <h1>Game policy</h1>
+    <section class="settings-pane" data-pane="safety" hidden>
+      <h1>Game safety</h1>
+      <p class="hero-sub">Two things decide what can run here: the policy (the limits every game must fit) and the modules (the games this panel knows how to set up). Both are checked before a container exists.</p>
+      <h2 class="pane-sub" id="safety-policy">Game policy</h2>
       <p class="hero-sub" id="policy-note">What the panel is allowed to create when you add a game on the Games page. Anything outside it is refused before a container exists.</p>
       <p id="policy-off" class="banner" role="alert" hidden><svg class="icon"><use href="#i-alert"/></svg><span>Adding games from the dashboard is not configured (managed.dir in config.yaml), so there is no policy to show.</span></p>
       <form id="policy-form" class="pane-form" autocomplete="off">
@@ -219,6 +225,10 @@
         <p class="hero-sub">Games that may go beyond the limits above, each exactly as listed. They are written in policy.yaml on the host and can't be added or changed from here.</p>
         <ul id="policy-exceptions-list" class="users-list"></ul>
       </div>
+      <h2 class="pane-sub" id="safety-modules">Game modules</h2>
+      <p class="hero-sub">The games this CrowsNest knows how to run, and whether the policy lets you add each one from the Games page.</p>
+      <p id="modules-off" class="banner" role="alert" hidden><svg class="icon"><use href="#i-alert"/></svg><span>Adding games from the dashboard is not configured (managed.dir in config.yaml), so there is nothing to list.</span></p>
+      <ul id="modules-list" class="users-list"></ul>
     </section>
 
     <section class="settings-pane" data-pane="audit" hidden>
@@ -247,12 +257,6 @@
       <div class="pane-actions"><button id="audit-more" class="btn btn-ghost" type="button" hidden>Load more</button></div>
     </section>
 
-    <section class="settings-pane" data-pane="modules" hidden>
-      <h1>Game modules</h1>
-      <p class="hero-sub">The games this CrowsNest knows how to run, and whether the policy lets you add each one from the Games page.</p>
-      <p id="modules-off" class="banner" role="alert" hidden><svg class="icon"><use href="#i-alert"/></svg><span>Adding games from the dashboard is not configured (managed.dir in config.yaml), so there is nothing to list.</span></p>
-      <ul id="modules-list" class="users-list"></ul>
-    </section>
   </div>
 </main>
 

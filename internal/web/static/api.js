@@ -112,7 +112,7 @@ function openModal(dialog, focusEl, onCancel) {
 // when confirmed. danger styles the confirm button as destructive.
 // With askPassword the dialog also asks for the signed-in user's password and
 // resolves to it (a non-empty string) instead of true; cancelling gives false.
-function confirmAction({ title, message = "", confirmLabel = "Confirm", danger = false, eyebrow = "// confirm", askPassword = false }) {
+function confirmAction({ title, message = "", confirmLabel = "Confirm", danger = false, eyebrow = "Confirm", askPassword = false }) {
   const dialog = document.getElementById("confirm-dialog");
   if (!dialog) return Promise.resolve(false);
   const ok = document.getElementById("confirm-ok");
@@ -153,6 +153,16 @@ function confirmAction({ title, message = "", confirmLabel = "Confirm", danger =
     logout.disabled = true;
     try { await callAPI("/logout", { method: "POST" }); } catch (err) { /* leave anyway */ }
     window.location.href = "/login?manual=1"; // manual: with auto Edge SSO a plain /login would sign straight back in
+  });
+})();
+
+// Account menu: Escape or a click outside closes it.
+(() => {
+  const menu = document.getElementById("account-menu");
+  if (!menu) return;
+  document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
   });
 })();
 
