@@ -28,6 +28,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
@@ -50,6 +51,7 @@ jobs:
   e2e:
     name: browser tests (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
@@ -64,6 +66,7 @@ jobs:
   integration:
     name: real Docker (guard + client + a tiny image)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
@@ -76,6 +79,7 @@ jobs:
   compose:
     name: example compose file is valid
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: |
@@ -87,6 +91,7 @@ jobs:
   quickstart:
     name: quickstart boots on a clean host (init, compose up, doctor)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       # What a newcomer does, with this commit's images in place of the released ones: `crowsnest init` writes the
@@ -134,6 +139,7 @@ jobs:
   sast-sca:
     name: SAST + SCA (gosec, govulncheck, gitleaks, Trivy fs)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write   # upload SARIF to code scanning
@@ -181,6 +187,7 @@ jobs:
   image:
     name: container image scan (Trivy, ${{ matrix.arch }})
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
